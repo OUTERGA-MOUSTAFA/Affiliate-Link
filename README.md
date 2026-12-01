@@ -863,7 +863,7 @@ Chaque choix de sécurité et la documentation consultée pour le justifier.
 | Logs sans données personnelles | [OWASP Logging Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html) · [CNDP – loi 09-08](https://www.cndp.ma) | Ne jamais loguer mots de passe, tokens, emails |
 | Sécurité placée dans `profile` | [Spring Modulith – Fundamentals](https://docs.spring.io/spring-modulith/reference/fundamentals.html) | API publique = package racine, `internal` caché, pas de cycle entre modules |
 | Révocation via `ProfileSuspended` | [Spring Modulith – Working with Application Events](https://docs.spring.io/spring-modulith/reference/events.html) | Événements entre modules traités après le commit |
-| Bibliothèque JWT | [jjwt (GitHub)](https://github.com/jwtk/jjwt) | Génération et validation des tokens signés |
+| Bibliothèque JWT | [jjwt (geeksforgeeks)](https://www.geeksforgeeks.org/springboot/spring-boot-3-0-jwt-authentication-with-spring-security-using-mysql-database/) | Génération et validation des tokens signés |
 
 
 ---
