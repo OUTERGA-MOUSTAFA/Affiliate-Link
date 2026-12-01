@@ -785,6 +785,54 @@ La couverture affichée par SonarQube (91,8 %) diffère un peu de celle de JaCoC
 - **Liste blanche des champs de tri** : un tri sur un champ inconnu renvoie `400` au lieu d'une erreur serveur.
 - **MapStruct** pour toutes les conversions entité ↔ DTO ; les champs qui nécessitent la base (tags, campagnes) sont renseignés dans le service.
 
+## Sécurité
+
+### Installation
+Dépendances ajoutées : `spring-boot-starter-security`, `jjwt-api` / `jjwt-impl` / `jjwt-jackson`.
+Migrations : `V10` (mot de passe dans `profile_profiles`), `V11` (`profile_admins`),
+`V12` (`refresh_tokens`).
+1. Copier `.env.example` en `.env` et remplir les valeurs.
+2. Lancer `docker compose up -d` puis l'application.
+3. L'administrateur initial est créé au premier démarrage.
+
+### Variables d'environnement
+| Variable | Rôle | Exemple | Obligatoire |
+|---|---|---|---|
+| `JWT_SECRET` | Clé de signature HS256 (≥ 256 bits) | `openssl rand -base64 32` | Oui |
+| `DB_USERNAME` / `DB_PASSWORD` | Accès PostgreSQL | — | Oui |
+| `ADMIN_EMAIL` / `ADMIN_PASSWORD` | Admin initial | — | Oui |
+
+Aucun secret n'est versionné : `.env` est dans `.gitignore`.
+
+### Endpoints d'authentification
+| Méthode | Route | Accès | Réponse |
+|---|---|---|---|
+| POST | `/api/advertisers`, `/api/publishers` | Public | 201, profil PENDING |
+| POST | `/api/auth/login` | Public | 200 `{accessToken, refreshToken, expiresIn}` |
+| POST | `/api/auth/refresh` | Public | 200 nouvelle paire |
+| POST | `/api/auth/logout` | Authentifié | 204 |
+
+Exemple :
+    curl -H "Authorization: Bearer <accessToken>" http://localhost:8080/api/offres
+
+### Matrice des accès
+(reprendre la matrice route / rôle des user stories)
+
+### Durée des tokens
+- Access token : 15 min (JWT signé, contient `sub` et `role`, aucune donnée personnelle).
+- Refresh token : 7 jours, opaque, stocké haché, renouvelé à chaque usage (rotation).
+- Réutilisation d'un refresh token révoqué : tous les tokens du profil sont révoqués.
+Justification : ...
+
+### Choix d'architecture
+La sécurité vit dans `profile/internal/security` ; seuls `CurrentProfile` et `Role` sont publics.
+Détails : [ADR-001](docs/adr-001-securite-dans-profile.md),
+[chaîne de filtres](docs/chaine-de-filtres.png).
+
+### 401 ou 403
+- 401 : identité inconnue (token absent, expiré ou invalide).
+- 403 : identité connue, droits insuffisants (rôle ou propriété).
+
 ## Limites connues
 
 - **Pas d'authentification** : rien ne vérifie qu'un advertiser modifie bien *sa propre* offre. La sécurité est prévue au sprint suivant.
