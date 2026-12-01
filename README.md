@@ -841,6 +841,31 @@ Détails : [ADR-001](docs/adr-001-securite-dans-profile.md),
 - `OfferApi` est volontairement minimale (une seule méthode) : elle anticipe le futur module `affiliate`.
 - **Réactivation d'une campagne pendant une suspension** : `CampaignServiceImpl.changeStatus()` ne vérifie pas que l'advertiser est actif. Un advertiser suspendu peut donc remettre en `ACTIVE` une campagne passée en `PAUSED` (`PATCH /api/campaigns/{id}/status`).
 
+### Sources
+
+Chaque choix de sécurité et la documentation consultée pour le justifier.
+
+| Choix | Source | Ce que nous en avons retenu |
+|---|---|---|
+| Chaîne de filtres, position du filtre JWT | [Spring Security – Servlet Architecture](https://docs.spring.io/spring-security/reference/servlet/architecture.html) | `DelegatingFilterProxy`, `FilterChainProxy`, `SecurityFilterChain`, rôle de l'`ExceptionTranslationFilter` (401 / 403) |
+| Règles d'accès par route | [Spring Security – Authorize HttpServletRequests](https://docs.spring.io/spring-security/reference/servlet/authorization/authorize-http-requests.html) | `requestMatchers`, `hasRole`, `AuthorizationFilter` |
+| Autorisation par méthode et propriété | [Spring Security – Method Security](https://docs.spring.io/spring-security/reference/servlet/authorization/method-security.html) | `@EnableMethodSecurity`, `@PreAuthorize` avec un bean (`@offerSecurity`) |
+| Hachage des mots de passe (BCrypt) | [Spring Security – Password Storage](https://docs.spring.io/spring-security/reference/features/authentication/password-storage.html) · [OWASP Password Storage Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html) | Fonction de hachage lente et salée, jamais de stockage réversible |
+| API stateless, pas de session | [Spring Security – Session Management](https://docs.spring.io/spring-security/reference/servlet/authentication/session-management.html) | `SessionCreationPolicy.STATELESS`, CSRF désactivé pour une API sans cookie |
+| Format du JWT (claims `sub`, `iat`, `exp`) | [RFC 7519 – JSON Web Token](https://datatracker.ietf.org/doc/html/rfc7519) | Claims standards, pas de donnée personnelle dans le payload (simplement encodé, pas chiffré) |
+| En-tête `Authorization: Bearer` | [RFC 6750 – Bearer Token Usage](https://datatracker.ietf.org/doc/html/rfc6750) | Format de l'en-tête et réponse 401 |
+| Taille de la clé HS256 | [OWASP JSON Web Token Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/JSON_Web_Token_Cheat_Sheet.html) | Clé d'au moins 256 bits, refus de l'algorithme `none` |
+| Refresh token : rotation et détection de réutilisation | [RFC 9700 – OAuth 2.0 Security Best Current Practice, §4.14](https://datatracker.ietf.org/doc/html/rfc9700#section-4.14) | Rotation à chaque usage, révocation de la famille en cas de réutilisation |
+| Format d'erreur `ProblemDetail` | [RFC 9457 – Problem Details for HTTP APIs](https://www.rfc-editor.org/rfc/rfc9457) (remplace la RFC 7807) | Champs `type`, `title`, `status`, `detail`, `instance` |
+| Message de connexion générique | [OWASP Authentication Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html) | Même message pour un email inconnu et un mauvais mot de passe |
+| Propriété des données (bug du staging) | [OWASP API Security Top 10 – API1:2023 BOLA](https://owasp.org/API-Security/editions/2023/en/0xa1-broken-object-level-authorization/) · [OWASP IDOR Prevention Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Insecure_Direct_Object_Reference_Prevention_Cheat_Sheet.html) | Ne jamais faire confiance à un identifiant envoyé par le client, vérifier la propriété côté serveur |
+| Secrets hors du repository | [OWASP Secrets Management Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html) | Variables d'environnement, `.env` ignoré par Git |
+| Logs sans données personnelles | [OWASP Logging Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html) · [CNDP – loi 09-08](https://www.cndp.ma) | Ne jamais loguer mots de passe, tokens, emails |
+| Sécurité placée dans `profile` | [Spring Modulith – Fundamentals](https://docs.spring.io/spring-modulith/reference/fundamentals.html) | API publique = package racine, `internal` caché, pas de cycle entre modules |
+| Révocation via `ProfileSuspended` | [Spring Modulith – Working with Application Events](https://docs.spring.io/spring-modulith/reference/events.html) | Événements entre modules traités après le commit |
+| Bibliothèque JWT | [jjwt (GitHub)](https://github.com/jwtk/jjwt) | Génération et validation des tokens signés |
+
+
 ---
 
 <p align="center"><sub>Sprint 3 — Briefs 3 & 4 · AffiliateLink · OUTERGA MOUSTAFA</sub></p>
