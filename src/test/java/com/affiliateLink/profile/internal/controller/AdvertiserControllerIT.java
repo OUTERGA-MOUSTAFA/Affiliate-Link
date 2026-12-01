@@ -31,7 +31,7 @@ import com.affiliateLink.profile.internal.service.AdvertiserService;
 class AdvertiserControllerIT {
 
     private static final String VALID_BODY = """
-            {"email":"contact@acme.com","nomEntreprise":"Acme","secteur":"Tech",
+            {"email":"contact@acme.com","password":"Password123!","nomEntreprise":"Acme","secteur":"Tech",
              "siteWeb":"https://acme.example.com"}""";
 
     @Autowired MockMvc mockMvc;

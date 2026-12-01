@@ -60,7 +60,7 @@ abstract class AbstractIntegrationTest {
 
     protected ResultActions postAdvertiser(String email, String company) throws Exception {
         return mockMvc.perform(post("/api/advertisers").contentType(MediaType.APPLICATION_JSON).content("""
-                {"email":"%s","nomEntreprise":"%s","secteur":"Tech","siteWeb":"https://example.com"}
+                {"email":"%s","password":"Password123!","nomEntreprise":"%s","secteur":"Tech","siteWeb":"https://example.com"}
                 """.formatted(email, company)));
     }
 
@@ -70,7 +70,7 @@ abstract class AbstractIntegrationTest {
 
     protected ResultActions postPublisher(String email) throws Exception {
         return mockMvc.perform(post("/api/publishers").contentType(MediaType.APPLICATION_JSON).content("""
-                {"email":"%s","firstName":"Sara","lastName":"Alami","niche":"TECH","bio":"bio","country":"MA"}
+                {"email":"%s","password":"Password123!","firstName":"Sara","lastName":"Alami","niche":"TECH","bio":"bio","country":"MA"}
                 """.formatted(email)));
     }
 

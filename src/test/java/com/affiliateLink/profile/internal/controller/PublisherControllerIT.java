@@ -32,7 +32,7 @@ import com.affiliateLink.profile.internal.service.PublisherService;
 class PublisherControllerIT {
 
     private static final String VALID_BODY = """
-            {"email":"sara@example.com","firstName":"Sara","lastName":"Alami",
+            {"email":"sara@example.com","password":"Password123!","firstName":"Sara","lastName":"Alami",
              "niche":"TECH","bio":"Tech reviewer","country":"MA"}""";
 
     @Autowired MockMvc mockMvc;
