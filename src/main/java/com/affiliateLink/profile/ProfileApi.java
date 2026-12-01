@@ -13,4 +13,5 @@ public interface ProfileApi {
     }
 
     List<String> getActivePublisherEmails(); 
+    // findCredentialsByEmail(email)
 }

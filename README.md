@@ -785,6 +785,54 @@ La couverture affichée par SonarQube (91,8 %) diffère un peu de celle de JaCoC
 - **Liste blanche des champs de tri** : un tri sur un champ inconnu renvoie `400` au lieu d'une erreur serveur.
 - **MapStruct** pour toutes les conversions entité ↔ DTO ; les champs qui nécessitent la base (tags, campagnes) sont renseignés dans le service.
 
+## Sécurité
+
+### Installation
+Dépendances ajoutées : `spring-boot-starter-security`, `jjwt-api` / `jjwt-impl` / `jjwt-jackson`.
+Migrations : `V10` (mot de passe dans `profile_profiles`), `V11` (`profile_admins`),
+`V12` (`refresh_tokens`).
+1. Copier `.env.example` en `.env` et remplir les valeurs.
+2. Lancer `docker compose up -d` puis l'application.
+3. L'administrateur initial est créé au premier démarrage.
+
+### Variables d'environnement
+| Variable | Rôle | Exemple | Obligatoire |
+|---|---|---|---|
+| `JWT_SECRET` | Clé de signature HS256 (≥ 256 bits) | `openssl rand -base64 32` | Oui |
+| `DB_USERNAME` / `DB_PASSWORD` | Accès PostgreSQL | — | Oui |
+| `ADMIN_EMAIL` / `ADMIN_PASSWORD` | Admin initial | — | Oui |
+
+Aucun secret n'est versionné : `.env` est dans `.gitignore`.
+
+### Endpoints d'authentification
+| Méthode | Route | Accès | Réponse |
+|---|---|---|---|
+| POST | `/api/advertisers`, `/api/publishers` | Public | 201, profil PENDING |
+| POST | `/api/auth/login` | Public | 200 `{accessToken, refreshToken, expiresIn}` |
+| POST | `/api/auth/refresh` | Public | 200 nouvelle paire |
+| POST | `/api/auth/logout` | Authentifié | 204 |
+
+Exemple :
+    curl -H "Authorization: Bearer <accessToken>" http://localhost:8080/api/offres
+
+### Matrice des accès
+(reprendre la matrice route / rôle des user stories)
+
+### Durée des tokens
+- Access token : 15 min (JWT signé, contient `sub` et `role`, aucune donnée personnelle).
+- Refresh token : 7 jours, opaque, stocké haché, renouvelé à chaque usage (rotation).
+- Réutilisation d'un refresh token révoqué : tous les tokens du profil sont révoqués.
+Justification : ...
+
+### Choix d'architecture
+La sécurité vit dans `profile/internal/security` ; seuls `CurrentProfile` et `Role` sont publics.
+Détails : [ADR-001](docs/adr-001-securite-dans-profile.md),
+[chaîne de filtres](docs/chaine-de-filtres.png).
+
+### 401 ou 403
+- 401 : identité inconnue (token absent, expiré ou invalide).
+- 403 : identité connue, droits insuffisants (rôle ou propriété).
+
 ## Limites connues
 
 - **Pas d'authentification** : rien ne vérifie qu'un advertiser modifie bien *sa propre* offre. La sécurité est prévue au sprint suivant.
@@ -792,6 +840,31 @@ La couverture affichée par SonarQube (91,8 %) diffère un peu de celle de JaCoC
 - La réactivation d'un advertiser ne réactive **pas** automatiquement ses campagnes : elles restent en `PAUSED` et l'advertiser les réactive explicitement.
 - `OfferApi` est volontairement minimale (une seule méthode) : elle anticipe le futur module `affiliate`.
 - **Réactivation d'une campagne pendant une suspension** : `CampaignServiceImpl.changeStatus()` ne vérifie pas que l'advertiser est actif. Un advertiser suspendu peut donc remettre en `ACTIVE` une campagne passée en `PAUSED` (`PATCH /api/campaigns/{id}/status`).
+
+### Sources
+
+Chaque choix de sécurité et la documentation consultée pour le justifier.
+
+| Choix | Source | Ce que nous en avons retenu |
+|---|---|---|
+| Chaîne de filtres, position du filtre JWT | [Spring Security – Servlet Architecture](https://docs.spring.io/spring-security/reference/servlet/architecture.html) | `DelegatingFilterProxy`, `FilterChainProxy`, `SecurityFilterChain`, rôle de l'`ExceptionTranslationFilter` (401 / 403) |
+| Règles d'accès par route | [Spring Security – Authorize HttpServletRequests](https://docs.spring.io/spring-security/reference/servlet/authorization/authorize-http-requests.html) | `requestMatchers`, `hasRole`, `AuthorizationFilter` |
+| Autorisation par méthode et propriété | [Spring Security – Method Security](https://docs.spring.io/spring-security/reference/servlet/authorization/method-security.html) | `@EnableMethodSecurity`, `@PreAuthorize` avec un bean (`@offerSecurity`) |
+| Hachage des mots de passe (BCrypt) | [Spring Security – Password Storage](https://docs.spring.io/spring-security/reference/features/authentication/password-storage.html) · [OWASP Password Storage Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html) | Fonction de hachage lente et salée, jamais de stockage réversible |
+| API stateless, pas de session | [Spring Security – Session Management](https://docs.spring.io/spring-security/reference/servlet/authentication/session-management.html) | `SessionCreationPolicy.STATELESS`, CSRF désactivé pour une API sans cookie |
+| Format du JWT (claims `sub`, `iat`, `exp`) | [RFC 7519 – JSON Web Token](https://datatracker.ietf.org/doc/html/rfc7519) | Claims standards, pas de donnée personnelle dans le payload (simplement encodé, pas chiffré) |
+| En-tête `Authorization: Bearer` | [RFC 6750 – Bearer Token Usage](https://datatracker.ietf.org/doc/html/rfc6750) | Format de l'en-tête et réponse 401 |
+| Taille de la clé HS256 | [OWASP JSON Web Token Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/JSON_Web_Token_Cheat_Sheet.html) | Clé d'au moins 256 bits, refus de l'algorithme `none` |
+| Refresh token : rotation et détection de réutilisation | [RFC 9700 – OAuth 2.0 Security Best Current Practice, §4.14](https://datatracker.ietf.org/doc/html/rfc9700#section-4.14) | Rotation à chaque usage, révocation de la famille en cas de réutilisation |
+| Format d'erreur `ProblemDetail` | [RFC 9457 – Problem Details for HTTP APIs](https://www.rfc-editor.org/rfc/rfc9457) (remplace la RFC 7807) | Champs `type`, `title`, `status`, `detail`, `instance` |
+| Message de connexion générique | [OWASP Authentication Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html) | Même message pour un email inconnu et un mauvais mot de passe |
+| Propriété des données (bug du staging) | [OWASP API Security Top 10 – API1:2023 BOLA](https://owasp.org/API-Security/editions/2023/en/0xa1-broken-object-level-authorization/) · [OWASP IDOR Prevention Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Insecure_Direct_Object_Reference_Prevention_Cheat_Sheet.html) | Ne jamais faire confiance à un identifiant envoyé par le client, vérifier la propriété côté serveur |
+| Secrets hors du repository | [OWASP Secrets Management Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html) | Variables d'environnement, `.env` ignoré par Git |
+| Logs sans données personnelles | [OWASP Logging Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html) · [CNDP – loi 09-08](https://www.cndp.ma) | Ne jamais loguer mots de passe, tokens, emails |
+| Sécurité placée dans `profile` | [Spring Modulith – Fundamentals](https://docs.spring.io/spring-modulith/reference/fundamentals.html) | API publique = package racine, `internal` caché, pas de cycle entre modules |
+| Révocation via `ProfileSuspended` | [Spring Modulith – Working with Application Events](https://docs.spring.io/spring-modulith/reference/events.html) | Événements entre modules traités après le commit |
+| Bibliothèque JWT | [jjwt (geeksforgeeks)](https://www.geeksforgeeks.org/springboot/spring-boot-3-0-jwt-authentication-with-spring-security-using-mysql-database/) | Génération et validation des tokens signés |
+
 
 ---
 
