@@ -25,12 +25,12 @@ public class AdvertiserServiceImpl implements AdvertiserService {
 
     private final AdvertiserRepository advertiserRepository;
     private final ProfileRepository profileRepository;
-private final PasswordEncoder passwordEncoder;
+private final PasswordEncoder passwordEncoder; 
 
     public AdvertiserServiceImpl(AdvertiserRepository advertiserRepository, ProfileRepository profileRepository, PasswordEncoder passwordEncoder) {
         this.advertiserRepository = advertiserRepository;
         this.profileRepository = profileRepository;
-        this.passwordEncoder = passwordEncoder;
+        this.passwordEncoder = passwordEncoder; 
     }
 
     @Override
@@ -45,7 +45,7 @@ private final PasswordEncoder passwordEncoder;
 
         Advertiser advertiser = new Advertiser(
                 request.email(),
-                passwordEncoder.encode(request.password()),
+                passwordEncoder.encode(request.password()), 
                 request.nomEntreprise(),
                 request.secteur(),
                 request.siteWeb()
