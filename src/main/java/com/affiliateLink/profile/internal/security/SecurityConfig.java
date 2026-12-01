@@ -29,7 +29,7 @@ class SecurityConfig {
                 .build();
     }
 
-    @Bean
+    @Bean 
     PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
     }
