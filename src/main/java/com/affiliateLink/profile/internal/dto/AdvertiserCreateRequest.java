@@ -9,7 +9,7 @@ import jakarta.validation.constraints.Size;
 
 public record AdvertiserCreateRequest(
                 @NotBlank @Email String email,
-                @NotBlank @Size(min = 10, max = 72) String password, // hit ByCrypt ka yakhed ghir 72 lewlini o idir
+                @NotBlank @Size(min = 8, max = 72) String password, // hit ByCrypt ka yakhed ghir 72 lewlini o idir
                                                                      // bihem comparision
                 @NotBlank @NotNull @Length(max = 60) String nomEntreprise,
                 @NotBlank @NotNull @Length(max = 40) String secteur,
