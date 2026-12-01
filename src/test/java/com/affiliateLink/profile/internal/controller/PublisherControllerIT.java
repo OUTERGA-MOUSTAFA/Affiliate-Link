@@ -39,7 +39,7 @@ class PublisherControllerIT {
     @MockitoBean PublisherService publisherService;
 
     private Publisher publisher() {
-        Publisher publisher = new Publisher("sara@example.com", "Sara", "Alami", Niche.TECH, "Tech reviewer", "MA");
+        Publisher publisher = new Publisher("sara@example.com","123456788", "Sara", "Alami", Niche.TECH, "Tech reviewer", "MA");
         ReflectionTestUtils.setField(publisher, "id", 1L);
         return publisher;
     }

@@ -109,7 +109,7 @@ class ProfileModuleIT {
     // ---------- helpers ----------
 
     private Advertiser newAdvertiser(String email) {
-        return new Advertiser(email, "Acme", "Tech", "https://acme.example.com");
+        return new Advertiser(email,"123456789", "Acme", "Tech", "https://acme.example.com");
     }
 
     private Long activeAdvertiser(String email) {
@@ -119,7 +119,7 @@ class ProfileModuleIT {
     }
 
     private Long activePublisher(String email) {
-        Publisher publisher = new Publisher(email, "Sara", "Alami", Niche.TECH, "bio", "MA");
+        Publisher publisher = new Publisher(email,"123456788", "Sara", "Alami", Niche.TECH, "bio", "MA");
         publisher.activate();
         return publisherRepository.save(publisher).getId();
     }

@@ -36,11 +36,11 @@ class ProfileRepositoriesIT {
     EntityManager em;
 
     private Publisher publisher(String email) {
-        return new Publisher(email, "Sata", "Alami", Niche.TECH, "bio", "MA");
+        return new Publisher(email,"123456789", "Sata", "Alami", Niche.TECH, "bio", "MA");
     }
 
     private Advertiser advertiser(String email) {
-        return new Advertiser(email, "Acme", "Tech", "https://acme.example.com");
+        return new Advertiser(email,"123456788", "Acme", "Tech", "https://acme.example.com");
     }
 
     @Test
