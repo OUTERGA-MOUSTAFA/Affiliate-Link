@@ -4,6 +4,7 @@ import java.util.List;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -17,16 +18,20 @@ import com.affiliateLink.profile.internal.service.PublisherService;
 
 @Service
 @Transactional(readOnly = true)
-public class PublisherServiceImpl implements PublisherService{
+public class PublisherServiceImpl implements PublisherService {
 
     private static final Logger log = LoggerFactory.getLogger(PublisherServiceImpl.class);
 
     private final PublisherRepository publisherRepository;
     private final ProfileRepository profileRepository;
+    private final PasswordEncoder passwordEncoder;
 
-    public PublisherServiceImpl(PublisherRepository publisherRepository, ProfileRepository profileRepository) {
+    public PublisherServiceImpl(PublisherRepository publisherRepository, ProfileRepository profileRepository,
+            PasswordEncoder passwordEncoder) {
         this.publisherRepository = publisherRepository;
         this.profileRepository = profileRepository;
+
+        this.passwordEncoder = passwordEncoder;
     }
 
     @Override
@@ -36,12 +41,12 @@ public class PublisherServiceImpl implements PublisherService{
         // check unicité (publishers + advertisers)
         if (profileRepository.existsByEmail(request.email())) {
             log.warn("Publisher creation refused: email already used");
-            throw new DuplicateEmailException("Un compte existe déjà avec l'email : " + request.email());
+            throw new DuplicateEmailException("Un compte existe déjà avec cet email");
         }
         Publisher publisher = new Publisher(
-                request.email(), request.firstName(), request.lastName(),
+                request.email(), passwordEncoder.encode(request.password()), request.firstName(), request.lastName(),
                 request.niche(), request.bio(), request.country());
-                // status = PENDING
+        // status = PENDING
         Publisher saved = publisherRepository.save(publisher);
         log.info("Publisher created: id={}", saved.getId());
         return saved;
@@ -52,7 +57,7 @@ public class PublisherServiceImpl implements PublisherService{
         return publisherRepository.findAll();
     }
 
-    @Override 
+    @Override
     public Publisher findById(Long id) {
         return publisherRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Publisher introuvable avec l'id : " + id));

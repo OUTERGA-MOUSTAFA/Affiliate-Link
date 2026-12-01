@@ -31,14 +31,14 @@ import com.affiliateLink.profile.internal.service.AdvertiserService;
 class AdvertiserControllerIT {
 
     private static final String VALID_BODY = """
-            {"email":"contact@acme.com","nomEntreprise":"Acme","secteur":"Tech",
+            {"email":"contact@acme.com","password":"Password123!","nomEntreprise":"Acme","secteur":"Tech",
              "siteWeb":"https://acme.example.com"}""";
 
     @Autowired MockMvc mockMvc;
     @MockitoBean AdvertiserService advertiserService;
 
     private Advertiser advertiser() {
-        Advertiser advertiser = new Advertiser("contact@acme.com", "Acme", "Tech", "https://acme.example.com");
+        Advertiser advertiser = new Advertiser("contact@acme.com","123456789", "Acme", "Tech", "https://acme.example.com");
         ReflectionTestUtils.setField(advertiser, "id", 3L);
         return advertiser;
     }

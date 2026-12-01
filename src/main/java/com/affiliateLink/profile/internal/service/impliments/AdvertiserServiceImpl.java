@@ -4,6 +4,7 @@ import java.util.List;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import com.affiliateLink.common.DuplicateEmailException;
@@ -24,10 +25,12 @@ public class AdvertiserServiceImpl implements AdvertiserService {
 
     private final AdvertiserRepository advertiserRepository;
     private final ProfileRepository profileRepository;
+private final PasswordEncoder passwordEncoder; 
 
-    public AdvertiserServiceImpl(AdvertiserRepository advertiserRepository, ProfileRepository profileRepository) {
+    public AdvertiserServiceImpl(AdvertiserRepository advertiserRepository, ProfileRepository profileRepository, PasswordEncoder passwordEncoder) {
         this.advertiserRepository = advertiserRepository;
         this.profileRepository = profileRepository;
+        this.passwordEncoder = passwordEncoder; 
     }
 
     @Override
@@ -36,14 +39,17 @@ public class AdvertiserServiceImpl implements AdvertiserService {
 
         if (profileRepository.existsByEmail(request.email())) {
             log.warn("Advertiser creation refused: email already used");
-            throw new DuplicateEmailException("Un compte existe déjà avec l'email : " + request.email());
+            throw new DuplicateEmailException("Un compte existe déjà avec cet email");
+            // throw new DuplicateEmailException("Un compte existe déjà avec l'email : " + request.email());
         }
 
         Advertiser advertiser = new Advertiser(
                 request.email(),
+                passwordEncoder.encode(request.password()), 
                 request.nomEntreprise(),
                 request.secteur(),
-                request.siteWeb());
+                request.siteWeb()
+                );
         Advertiser saved = advertiserRepository.save(advertiser);
         log.info("Advertiser created: id={}", saved.getId());
         return saved;
