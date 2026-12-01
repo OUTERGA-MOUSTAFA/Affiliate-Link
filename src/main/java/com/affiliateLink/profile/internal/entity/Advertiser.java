@@ -1,5 +1,7 @@
 package com.affiliateLink.profile.internal.entity;
 
+import com.affiliateLink.profile.Role;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.PrimaryKeyJoinColumn;
@@ -22,8 +24,8 @@ public class Advertiser extends Profile {
     public Advertiser() {
     }
 
-    public Advertiser(String email, String nomEntreprise, String secteur, String siteWeb) {
-        super(email);
+    public Advertiser(String email, String encodedPassword, String nomEntreprise, String secteur, String siteWeb) {
+        super(email, encodedPassword);
         this.nomEntreprise = nomEntreprise;
         this.secteur = secteur;
         this.siteWeb = siteWeb;
@@ -51,5 +53,10 @@ public class Advertiser extends Profile {
 
     public void setSiteWeb(String siteWeb) {
         this.siteWeb = siteWeb;
+    }
+
+    @Override
+    public Role getRole() {
+        return Role.ADVERTISER;
     }
 }

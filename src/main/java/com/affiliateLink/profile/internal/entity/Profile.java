@@ -3,6 +3,7 @@ package com.affiliateLink.profile.internal.entity;
 import java.time.LocalDateTime;
 
 import com.affiliateLink.common.InvalidStatusTransitionException;
+import com.affiliateLink.profile.Role;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -26,23 +27,26 @@ public abstract class Profile {
     @Column(nullable = false, unique = true)
     private String email;
 
-    // @Column (nullable = false)
-    // private String password;
+    @Column(nullable = false)
+    private String password;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private ProfileStatus status;
 
+    public abstract Role getRole();
+
+    public Profile() {// hada dyal jpa
+    }
+
     @Column(name = "created_at", updatable = false, nullable = false)
     private LocalDateTime createdAt;
 
-    protected Profile(String email) {
+    protected Profile(String email, String encodedPassword) {
         this.email = email;
+        this.password = encodedPassword;
         this.status = ProfileStatus.PENDING;
         this.createdAt = LocalDateTime.now();
-    }
-
-    public Profile() {// hada dyal jpa
     }
 
     public Long getId() {
@@ -59,6 +63,10 @@ public abstract class Profile {
 
     public LocalDateTime getCreatedAt() {
         return createdAt;
+    }
+
+    public String getPassword() { // utilisé seulement par le UserDetailsService
+        return password;
     }
 
     private void transitionTo(ProfileStatus target, ProfileStatus requiredCurrent) {

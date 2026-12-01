@@ -39,7 +39,7 @@ public class PublisherServiceImpl implements PublisherService{
             throw new DuplicateEmailException("Un compte existe déjà avec l'email : " + request.email());
         }
         Publisher publisher = new Publisher(
-                request.email(), request.firstName(), request.lastName(),
+                request.email(),request.password(), request.firstName(), request.lastName(),
                 request.niche(), request.bio(), request.country());
                 // status = PENDING
         Publisher saved = publisherRepository.save(publisher);
