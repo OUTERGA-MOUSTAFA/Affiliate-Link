@@ -41,7 +41,7 @@ public class PublisherServiceImpl implements PublisherService {
         // check unicité (publishers + advertisers)
         if (profileRepository.existsByEmail(request.email())) {
             log.warn("Publisher creation refused: email already used");
-            throw new DuplicateEmailException("Un compte existe déjà avec l'email : " + request.email());
+            throw new DuplicateEmailException("Un compte existe déjà avec cet email");
         }
         Publisher publisher = new Publisher(
                 request.email(), passwordEncoder.encode(request.password()), request.firstName(), request.lastName(),

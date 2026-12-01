@@ -8,7 +8,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 public record PublisherCreateRequest(@NotBlank @Email String email,
-                @NotBlank @Size(min = 8, max = 72) String password,
+                @NotBlank @Size(min = 10, max = 72) String password,
                 @NotBlank String firstName,
                 @NotBlank String lastName,
                 @NotNull Niche niche,
