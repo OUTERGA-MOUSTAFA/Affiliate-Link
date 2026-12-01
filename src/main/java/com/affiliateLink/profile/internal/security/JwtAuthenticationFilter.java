@@ -1,5 +1,5 @@
-// package com.affiliateLink.profile.internal.security;
+package com.affiliateLink.profile.internal.security;
 
-// public class JwtAuthenticationFilter {
+public class JwtAuthenticationFilter {
     
-// }
+}
