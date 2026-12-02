@@ -26,11 +26,12 @@ class JwtServiceTest {
     private static final String SECRET = "dGVzdC1zZWNyZXQtYWZmaWxpYXRlbGluay0yNTZiaXRzIQ==";
     private static final SecretKey KEY = Keys.hmacShaKeyFor(Decoders.BASE64.decode(SECRET));
 
-    private final JwtService jwtService = new JwtService(new JwtProperties(SECRET, Duration.ofMinutes(15)));
+    private final JwtService jwtService = new JwtService(
+            new JwtProperties(SECRET, Duration.ofMinutes(15), Duration.ofDays(7)));
 
     private ProfilePrincipal advertiserPrincipal() {
         Advertiser advertiser = new Advertiser("acme@mail.com", "$2a$10$hash", "Acme", "Tech", "https://acme.com");
-        ReflectionTestUtils.setField(advertiser, "id", 7L);   // pas de setter : l'id vient normalement de la base
+        ReflectionTestUtils.setField(advertiser, "id", 7L); // pas de setter : l'id vient normalement de la base
         return ProfilePrincipal.from(advertiser);
     }
 
@@ -70,7 +71,8 @@ class JwtServiceTest {
 
     @Test
     void aKeyShorterThan256BitsIsRefused() {
-        assertThatThrownBy(() -> new JwtService(new JwtProperties("dHJvcC1jb3VydA==", Duration.ofMinutes(15))))
+        assertThatThrownBy(
+                () -> new JwtService(new JwtProperties("dHJvcC1jb3VydA==", Duration.ofMinutes(15), Duration.ofDays(7))))
                 .isInstanceOf(WeakKeyException.class);
     }
 }

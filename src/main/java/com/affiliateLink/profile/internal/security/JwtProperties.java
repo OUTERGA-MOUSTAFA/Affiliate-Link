@@ -16,5 +16,6 @@ import jakarta.validation.constraints.NotNull;
 @ConfigurationProperties (prefix = "jwt")
 record JwtProperties(
         @NotBlank String secret,              // clé HMAC encodée en base64
-        @NotNull Duration accessExpiration) {
+        @NotNull Duration accessExpiration,
+        @NotNull Duration refreshExpiration) {
 }
