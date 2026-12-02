@@ -1,5 +1,6 @@
 package com.affiliateLink.profile.internal.security;
 
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -18,6 +19,7 @@ import org.springframework.security.web.SecurityFilterChain;
 @Configuration
 @EnableWebSecurity
 @EnableMethodSecurity
+@EnableConfigurationProperties(JwtProperties.class)
 class SecurityConfig {
 
     @Bean
@@ -40,7 +42,7 @@ class SecurityConfig {
 
     @Bean 
     AuthenticationManager authenticationManager(UserDetailsService userDetailsService, PasswordEncoder passwordEncoder){
-        
+        // DaoAuthenticationProvider kaydir check dyale disabled et locked avant password
         DaoAuthenticationProvider provider = new  DaoAuthenticationProvider(userDetailsService);
         provider.setPasswordEncoder(passwordEncoder);
         

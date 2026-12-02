@@ -29,6 +29,7 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -52,6 +53,7 @@ import com.affiliateLink.offer.internal.entity.PayoutModel;
 import com.affiliateLink.offer.internal.service.OfferService;
 
 @WebMvcTest(OfferController.class)
+@AutoConfigureMockMvc(addFilters = false)   // tests du contrôleur seul : la sécurité est testée à part
 @EnableSpringDataWebSupport   // garantit la résolution de Pageable (page, size, sort)
 class OfferControllerIT {
 

@@ -26,6 +26,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -42,6 +43,7 @@ import com.affiliateLink.offer.internal.entity.PayoutModel;
 import com.affiliateLink.offer.internal.service.CampaignService;
 
 @WebMvcTest(CampaignController.class)
+@AutoConfigureMockMvc(addFilters = false)   // tests du contrôleur seul : la sécurité est testée à part
 class CampaignControllerIT {
 
     private static final String VALID = """
