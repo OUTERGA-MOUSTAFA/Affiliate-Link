@@ -97,7 +97,7 @@ class AuthServiceTest {
         when(profileRepository.findByEmail(EMAIL)).thenReturn(Optional.of(activeAdvertiser()));
 
         assertThatThrownBy(() -> authService.login(new LoginRequest(EMAIL, "WrongPassword1")))
-                .isInstanceOf(BadCredentialsException.class);
+                .isInstanceOf(BadCredentialsException.class);// كيقبل حتى الـ sous-classes.
 
         verifyNoInteractions(refreshTokenService);
     }
