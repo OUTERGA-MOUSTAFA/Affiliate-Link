@@ -10,6 +10,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.authentication.AccountStatusException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -66,6 +68,20 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     ProblemDetail handleUnexpected(Exception ex) {
         log.error("Unexpected error", ex);
         return problem(HttpStatus.INTERNAL_SERVER_ERROR, "Internal server error");
+    }
+
+    // ---- 403 : profil PENDING (DisabledException) ou SUSPENDED (LockedException)
+    @ExceptionHandler(AccountStatusException.class)
+    ProblemDetail handleInactiveProfile(AccountStatusException ex) {
+        log.warn("Login refused: profile not active");
+        return problem(HttpStatus.FORBIDDEN, "Profil non actif");
+    }
+
+    // ---- 401 : email inconnu ou mauvais mot de passe ----
+    @ExceptionHandler(AuthenticationException.class)
+    ProblemDetail handleAuthentication(AuthenticationException ex) {
+        log.warn("Login refused: bad credentials"); // ni email ni mot de passe
+        return problem(HttpStatus.UNAUTHORIZED, "Email ou mot de passe incorrect");
     }
 
     private static ProblemDetail problem(HttpStatus status, String detail) {
