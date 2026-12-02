@@ -16,7 +16,7 @@ import com.affiliateLink.profile.internal.entity.ProfileStatus;
  * Adapte un Profile au contrat UserDetails de Spring Security.
  * Garde l'id du profil : il servira de "sub" dans le JWT.
  */
-public class ProfilePrincipal implements UserDetails, CredentialsContainer {
+final class ProfilePrincipal implements UserDetails, CredentialsContainer {
     
      private final Long id;
     private final String email;
@@ -86,8 +86,8 @@ public class ProfilePrincipal implements UserDetails, CredentialsContainer {
     }
 
     @Override
-    public void eraseCredentials() {
-        this.password = null;           // Spring l'appelle après une connexion réussie
+    public void eraseCredentials() {// مسح الباسوورد من الرام من بعد ما تدخل بنجاح
+        this.password = null;           // Spring l'appelle après une connexion réussie pour libirie passord
     }
 
     @Override
