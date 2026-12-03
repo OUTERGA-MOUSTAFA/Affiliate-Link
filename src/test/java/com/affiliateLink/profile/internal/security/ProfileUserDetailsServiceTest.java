@@ -72,8 +72,8 @@ class ProfileUserDetailsServiceTest {
 
         UserDetails user = service.loadUserByUsername("acme@mail.com");
 
-        assertThat(user.isEnabled()).isFalse();
-        assertThat(user.isAccountNonLocked()).isTrue();
+        assertThat(user.isEnabled()).isFalse();// non activé -> DisabledException
+        assertThat(user.isAccountNonLocked()).isTrue(); // suspendu -> LockedException
     }
 
     @Test
