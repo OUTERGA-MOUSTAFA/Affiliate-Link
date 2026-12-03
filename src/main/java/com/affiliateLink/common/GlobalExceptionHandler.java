@@ -63,11 +63,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                 headers, status, request);
     }
 
-    // ---- 500 : dernier filet ----
-    @ExceptionHandler(Exception.class)
-    ProblemDetail handleUnexpected(Exception ex) {
-        log.error("Unexpected error", ex);
-        return problem(HttpStatus.INTERNAL_SERVER_ERROR, "Internal server error");
+    // ---- 401 : email inconnu ou mauvais mot de passe ----
+    @ExceptionHandler(AuthenticationException.class)
+    ProblemDetail handleAuthentication(AuthenticationException ex) {
+        log.warn("Login refused: bad credentials"); // ni email ni mot de passe
+        return problem(HttpStatus.UNAUTHORIZED, "Email ou mot de passe incorrect");
     }
 
     // ---- 403 : profil PENDING (DisabledException) ou SUSPENDED (LockedException)
@@ -77,11 +77,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return problem(HttpStatus.FORBIDDEN, "Profil non actif");
     }
 
-    // ---- 401 : email inconnu ou mauvais mot de passe ----
-    @ExceptionHandler(AuthenticationException.class)
-    ProblemDetail handleAuthentication(AuthenticationException ex) {
-        log.warn("Login refused: bad credentials"); // ni email ni mot de passe
-        return problem(HttpStatus.UNAUTHORIZED, "Email ou mot de passe incorrect");
+    // ---- 500 : dernier filet ----
+    @ExceptionHandler(Exception.class)
+    ProblemDetail handleUnexpected(Exception ex) {
+        log.error("Unexpected error", ex);
+        return problem(HttpStatus.INTERNAL_SERVER_ERROR, "Internal server error");
     }
 
     private static ProblemDetail problem(HttpStatus status, String detail) {
