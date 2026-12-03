@@ -1,44 +1,74 @@
 package com.affiliateLink.integration;
-
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
+import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.LocalDate;
 import java.util.Arrays;
+import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.context.WebApplicationContext;
 
 import com.affiliateLink.PostgresTestConfiguration;
+import com.affiliateLink.profile.CurrentProfile;
+import com.affiliateLink.profile.Role;
 import com.jayway.jsonpath.JsonPath;
 
 @SpringBootTest
-@AutoConfigureMockMvc
 @Import(PostgresTestConfiguration.class)
-// base class كتفرغ الـ database قبل كل test بـ TRUNCATE ... RESTART IDENTITY
-// CASCADE. يعني ما كاين حتى test كيعتمد على data ديال آخر ولا على الترتيب.
 abstract class AbstractIntegrationTest {
 
     @Autowired
-    protected MockMvc mockMvc;
+    private WebApplicationContext context;
     @Autowired
     protected JdbcTemplate jdbcTemplate;
 
-    // (la méthode d'une classe parente s'exécute avant celle de la classe fille)
+    /**
+     * Agit comme un ADMIN authentifié : ces tests vérifient le métier (offres, campagnes,
+     * suspension), pas la sécurité. Les règles d'accès sont testées dans SecurityRulesIT.
+     */
+    protected MockMvc mockMvc;
+
+    /** Aucune identité : pour vérifier les refus 401 / 403 et le vrai parcours JWT. */
+    protected MockMvc anonymousMvc;
+
+    @BeforeEach
+    void buildMockMvc() {
+        mockMvc = MockMvcBuilders.webAppContextSetup(context)
+                .apply(springSecurity())
+                .defaultRequest(get("/").with(authentication(adminAuthentication())))
+                .build();
+        anonymousMvc = MockMvcBuilders.webAppContextSetup(context)
+                .apply(springSecurity())
+                .build();
+    }
+
+    private static UsernamePasswordAuthenticationToken adminAuthentication() {
+        return UsernamePasswordAuthenticationToken.authenticated(
+                new CurrentProfile(0L, Role.ADMIN), null, List.of(new SimpleGrantedAuthority("ROLE_ADMIN")));
+    }
+
     @BeforeEach
     void startFromAnEmptyDatabase() {
         jdbcTemplate.execute("""
                 TRUNCATE TABLE offer_offer_tags, offer_campaigns, offer_offers, offer_tags,
+                               profile_refresh_tokens,
                                profile_publishers, profile_advertisers, profile_profiles, event_publication
                 RESTART IDENTITY CASCADE""");
     }

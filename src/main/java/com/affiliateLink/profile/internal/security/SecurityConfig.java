@@ -3,6 +3,7 @@ package com.affiliateLink.profile.internal.security;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.ProviderManager;
@@ -19,6 +20,8 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
+import jakarta.servlet.DispatcherType;
+
 @Configuration
 @EnableWebSecurity
 @EnableMethodSecurity
@@ -29,8 +32,8 @@ class SecurityConfig {
     SecurityFilterChain securityFilterChain(HttpSecurity http, JwtService jwtService) throws Exception {
         return http
                 // API stateless sans cookie : pas de CSRF
-                .csrf(AbstractHttpConfigurer::disable)
-                .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .csrf(AbstractHttpConfigurer::disable)// CSRF désactiv
+                .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))// sessions STATELESS
                 .httpBasic(AbstractHttpConfigurer::disable)
                 .formLogin(AbstractHttpConfigurer::disable)
                 // Sans ça, une requête anonyme sur une route protégée renverrait 403 au lieu de
@@ -40,7 +43,17 @@ class SecurityConfig {
                 .addFilterBefore(new JwtAuthenticationFilter(jwtService), UsernamePasswordAuthenticationFilter.class)
 
                 // TEMPORAIRE : routes encore ouvertes, fermées route par route avec leurs tests
-                .authorizeHttpRequests(auth -> auth.anyRequest().permitAll())
+                .authorizeHttpRequests(auth -> auth
+                        // Les erreurs renvoyées vers /error ne doivent pas devenir des 401
+                        .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
+                        // Connexion et renouvellement : pas encore de token, par définition
+                        .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/refresh").permitAll()
+                        // Inscription
+                        .requestMatchers(HttpMethod.POST, "/api/advertisers", "/api/publishers").permitAll()
+                        // Gestion des profils (suspension...) : administrateur seulement
+                        .requestMatchers("/api/admin/**").hasRole("ADMIN")
+                        // Tout le reste : un access token valide
+                        .anyRequest().authenticated())
                 .build();
     }
 
