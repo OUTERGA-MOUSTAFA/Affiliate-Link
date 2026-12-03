@@ -14,6 +14,10 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import com.affiliateLink.profile.internal.entity.Advertiser;
 
+import com.affiliateLink.profile.CurrentProfile;
+import com.affiliateLink.profile.Role;
+import io.jsonwebtoken.JwtException;
+
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jws;
 import io.jsonwebtoken.Jwts;
@@ -74,5 +78,44 @@ class JwtServiceTest {
         assertThatThrownBy(
                 () -> new JwtService(new JwtProperties("dHJvcC1jb3VydA==", Duration.ofMinutes(15), Duration.ofDays(7))))
                 .isInstanceOf(WeakKeyException.class);
+    }
+
+    @Test
+    void aValidTokenGivesBackTheProfileIdAndRole() {
+        String token = jwtService.generateAccessToken(advertiserPrincipal());
+
+        assertThat(jwtService.parseAccessToken(token)).isEqualTo(new CurrentProfile(7L, Role.ADVERTISER));
+    }
+
+    @Test
+    void anExpiredTokenIsRefused() {
+        JwtService expiredIssuer = new JwtService(
+                new JwtProperties(SECRET, Duration.ofSeconds(-1), Duration.ofDays(7))); // exp déjà passé
+        String token = expiredIssuer.generateAccessToken(advertiserPrincipal());
+
+        assertThatThrownBy(() -> jwtService.parseAccessToken(token)).isInstanceOf(JwtException.class);
+    }
+
+    @Test
+    void aTokenSignedWithAnotherKeyIsRefused() {
+        String otherSecret = "YW5vdGhlci1zZWNyZXQtYWZmaWxpYXRlbGluay0yNTY="; // 256 bits, autre clé
+        JwtService otherIssuer = new JwtService(
+                new JwtProperties(otherSecret, Duration.ofMinutes(15), Duration.ofDays(7)));
+        String token = otherIssuer.generateAccessToken(advertiserPrincipal());
+
+        assertThatThrownBy(() -> jwtService.parseAccessToken(token)).isInstanceOf(JwtException.class);
+    }
+
+    @Test
+    void anUnsignedTokenIsRefused() {
+        // Attaque "alg: none" : même contenu, sans signature
+        String unsigned = Jwts.builder().subject("7").claim(JwtService.ROLE_CLAIM, "ADMIN").compact();
+
+        assertThatThrownBy(() -> jwtService.parseAccessToken(unsigned)).isInstanceOf(JwtException.class);
+    } 
+
+    @Test
+    void aMalformedTokenIsRefused() {
+        assertThatThrownBy(() -> jwtService.parseAccessToken("pas-un-jwt")).isInstanceOf(JwtException.class);
     }
 }
