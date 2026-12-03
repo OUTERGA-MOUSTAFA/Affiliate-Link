@@ -38,7 +38,7 @@ public class JwtService {
     }
 
     /**
-     * Access token signé : sub = id du profil, role, iat, exp.
+     * Access token signé : id du profil, role, iat, exp.
      * Aucune donnée personnelle : le payload est lisible sans la clé.
      */
     String generateAccessToken(ProfilePrincipal principal) {
@@ -58,11 +58,10 @@ public class JwtService {
     }
 
     /**
-     * Vérifie la signature et l'expiration, puis lit sub et role.
+     * Vérifie la signature et l'expiration, puis lit id et role.
      *
-     * @throws JwtException             token malformé, signature invalide, expiré
-     *                                  ou non signé
-     * @throws IllegalArgumentException sub ou role absent ou invalide
+     * @throws JwtException             token malformé, signature invalide, expiré ou non signé
+     * @throws IllegalArgumentException id ou role absent ou invalide
      */
     CurrentProfile parseAccessToken(String token) {
         Claims claims = parser.parseSignedClaims(token).getPayload();
