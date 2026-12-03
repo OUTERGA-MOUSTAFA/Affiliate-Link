@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MvcResult;
 
 import com.jayway.jsonpath.JsonPath;
 
@@ -89,5 +90,17 @@ class SecurityRulesIT extends AbstractIntegrationTest {
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"ACTIVE\"}"))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void noHttpSessionIsCreated() throws Exception {
+        String token = accessTokenOfActivePublisher();
+
+        MvcResult result = anonymousMvc.perform(get("/api/offres").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        assertThat(result.getRequest().getSession(false)).isNull();          // aucune session côté serveur
+        assertThat(result.getResponse().getCookie("JSESSIONID")).isNull();   // aucun cookie envoyé au client
     }
 }
