@@ -72,7 +72,7 @@ class ProfileUserDetailsServiceTest {
 
         UserDetails user = service.loadUserByUsername("acme@mail.com");
 
-        assertThat(user.isEnabled()).isFalse();// non activé -> DisabledException
+        assertThat(user.isEnabled()).isFalse();// non activé -> DisabledException 
         assertThat(user.isAccountNonLocked()).isTrue(); // suspendu -> LockedException
     }
 
@@ -84,13 +84,13 @@ class ProfileUserDetailsServiceTest {
 
         UserDetails user = service.loadUserByUsername("acme@mail.com");
 
-        assertThat(user.isEnabled()).isTrue();
+        assertThat(user.isEnabled()).isTrue(); 
         assertThat(user.isAccountNonLocked()).isTrue();
     }
 
     @Test
     void aSuspendedProfileIsLocked() {
-        Advertiser advertiser = advertiser();
+        Advertiser advertiser = advertiser(); 
         advertiser.activate();
         advertiser.suspend();
         when(profileRepository.findByEmail("acme@mail.com")).thenReturn(Optional.of(advertiser));

@@ -53,10 +53,15 @@ class SecurityConfig {
     AuthenticationManager authenticationManager(UserDetailsService userDetailsService,
             PasswordEncoder passwordEncoder) {
         // DaoAuthenticationProvider kaydir check dyale disabled et locked avant
-        // password bash ishef wash isAccountNonLocked,  isEnabled, isAccountNonExpired, aussi bash ma yakhd lwe9t f maches dyale modepass
-        DaoAuthenticationProvider provider = new DaoAuthenticationProvider(userDetailsService);// kayakhed data men userDetailsService li katjib username o password hashed ...
+        // password bash ishef wash isAccountNonLocked, isEnabled, isAccountNonExpired,
+        // aussi bash ma yakhd lwe9t f maches dyale modepass
+        DaoAuthenticationProvider provider = new DaoAuthenticationProvider(userDetailsService);// kayakhed data men
+                                                                                               // userDetailsService li
+                                                                                               // katjib username o
+                                                                                               // password hashed ...
         provider.setPasswordEncoder(passwordEncoder);// hna kay hash password bash idar bih comparision
 
-        return new ProviderManager(provider);
+        return new ProviderManager(provider); // sift l authenticate() o rje3 exception ola Authentication 3amer b
+                                              // expiration o role
     }
 }

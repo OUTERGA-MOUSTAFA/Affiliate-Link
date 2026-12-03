@@ -65,12 +65,14 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     // ---- 401 : email inconnu ou mauvais mot de passe ----
     @ExceptionHandler(AuthenticationException.class)
+    // AuthenticationException kaytkelef binha security.core
     ProblemDetail handleAuthentication(AuthenticationException ex) {
         log.warn("Login refused: bad credentials"); // ni email ni mot de passe
         return problem(HttpStatus.UNAUTHORIZED, "Email ou mot de passe incorrect");
     }
 
     // ---- 403 : profil PENDING (DisabledException) ou SUSPENDED (LockedException)
+    // AccountStatusException kaytkelef binha security.core
     @ExceptionHandler(AccountStatusException.class)
     ProblemDetail handleInactiveProfile(AccountStatusException ex) {
         log.warn("Login refused: profile not active");
