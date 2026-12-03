@@ -38,7 +38,7 @@ class SecurityConfig {
                 // (remplacé par un EntryPoint au format ProblemDetail dans US-15)
                 .exceptionHandling(e -> e.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
                 .addFilterBefore(new JwtAuthenticationFilter(jwtService), UsernamePasswordAuthenticationFilter.class)
-                
+
                 // TEMPORAIRE : routes encore ouvertes, fermées route par route avec leurs tests
                 .authorizeHttpRequests(auth -> auth.anyRequest().permitAll())
                 .build();
@@ -53,9 +53,9 @@ class SecurityConfig {
     AuthenticationManager authenticationManager(UserDetailsService userDetailsService,
             PasswordEncoder passwordEncoder) {
         // DaoAuthenticationProvider kaydir check dyale disabled et locked avant
-        // password
-        DaoAuthenticationProvider provider = new DaoAuthenticationProvider(userDetailsService);
-        provider.setPasswordEncoder(passwordEncoder);
+        // password bash ishef wash isAccountNonLocked,  isEnabled, isAccountNonExpired, aussi bash ma yakhd lwe9t f maches dyale modepass
+        DaoAuthenticationProvider provider = new DaoAuthenticationProvider(userDetailsService);// kayakhed data men userDetailsService li katjib username o password hashed ...
+        provider.setPasswordEncoder(passwordEncoder);// hna kay hash password bash idar bih comparision
 
         return new ProviderManager(provider);
     }
