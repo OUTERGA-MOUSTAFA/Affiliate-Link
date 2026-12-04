@@ -11,7 +11,7 @@ import org.springframework.test.web.servlet.ResultActions;
 
 import com.jayway.jsonpath.JsonPath;
 
-/** Parcours réel : login, refresh, rotation, réutilisation, suspension. */
+/** Parcours réel : login, logout, logout-all , refresh, rotation, réutilisation, suspension. */
 class RefreshFlowIT extends AbstractIntegrationTest {
 
     private static final String PASSWORD = "Password123!";
