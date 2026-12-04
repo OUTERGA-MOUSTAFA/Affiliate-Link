@@ -21,6 +21,9 @@ import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.authentication.LockedException;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.security.core.AuthenticationException;
+import com.affiliateLink.profile.internal.dto.RefreshRequest;
 
 import com.affiliateLink.profile.internal.dto.AuthResponse;
 import com.affiliateLink.profile.internal.dto.LoginRequest;
@@ -33,11 +36,17 @@ class AuthControllerIT {
     private static final String BODY = """
             {"email":"acme@mail.com","password":"Password123!"}""";
 
-    @Autowired MockMvc mockMvc;
-    @MockitoBean AuthService authService;
+    @Autowired
+    MockMvc mockMvc;
+    @MockitoBean
+    AuthService authService;
 
-    private org.springframework.test.web.servlet.ResultActions login(String body) throws Exception {
+    private ResultActions login(String body) throws Exception {
         return mockMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content(body));
+    }
+
+    private ResultActions refresh(String body) throws Exception {
+        return mockMvc.perform(post("/api/auth/refresh").contentType(MediaType.APPLICATION_JSON).content(body));
     }
 
     @Test
@@ -79,6 +88,37 @@ class AuthControllerIT {
         login("""
                 {"email":"acme@mail.com","password":""}""")
                 .andExpect(problem(HttpStatus.BAD_REQUEST));
+
+        verifyNoInteractions(authService);
+    }
+
+    @Test
+    void aValidRefreshTokenReturnsANewPair() throws Exception {
+        when(authService.refresh(any(RefreshRequest.class)))
+                .thenReturn(AuthResponse.bearer("access-2", "refresh-2", Duration.ofMinutes(15)));
+
+        refresh("""
+                {"refreshToken":"refresh-1"}""")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.accessToken").value("access-2"))
+                .andExpect(jsonPath("$.refreshToken").value("refresh-2"));
+    }
+
+    @Test
+    void aRefusedRefreshTokenReturns401() throws Exception {
+        // InvalidRefreshTokenException n'est pas visible d'ici : n'importe quelle
+        // AuthenticationException suffit
+        when(authService.refresh(any(RefreshRequest.class))).thenThrow(new AuthenticationException("x") {
+        });
+
+        refresh("""
+                {"refreshToken":"refresh-1"}""")
+                .andExpect(problem(HttpStatus.UNAUTHORIZED));
+    }
+
+    @Test
+    void aMissingRefreshTokenReturns400WithoutCallingTheService() throws Exception {
+        refresh("{}").andExpect(problem(HttpStatus.BAD_REQUEST));
 
         verifyNoInteractions(authService);
     }

@@ -26,6 +26,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import com.affiliateLink.profile.internal.dto.AuthResponse;
 import com.affiliateLink.profile.internal.dto.LoginRequest;
+import com.affiliateLink.profile.internal.dto.RefreshRequest;
 import com.affiliateLink.profile.internal.entity.Advertiser;
 import com.affiliateLink.profile.internal.repository.ProfileRepository;
 
@@ -133,5 +134,28 @@ class AuthServiceTest {
                 .isInstanceOf(LockedException.class);
 
         verifyNoInteractions(refreshTokenService);
+    }
+
+        @Test
+    void aValidRefreshTokenGivesANewAccessTokenAndTheRotatedRefreshToken() {
+        ProfilePrincipal principal = ProfilePrincipal.from(activeAdvertiser());
+        when(refreshTokenService.rotate("refresh-1"))
+                .thenReturn(new RefreshTokenService.Rotation(principal, "refresh-2"));
+
+        AuthResponse response = authService.refresh(new RefreshRequest("refresh-1"));
+
+        Claims claims = Jwts.parser().verifyWith(KEY).build()
+                .parseSignedClaims(response.accessToken()).getPayload();
+        assertThat(claims.getSubject()).isEqualTo("7");
+        assertThat(response.refreshToken()).isEqualTo("refresh-2");
+    }
+
+    @Test
+    void aRefusedRefreshTokenGivesNoNewToken() {
+        when(refreshTokenService.rotate("bad"))
+                .thenThrow(new InvalidRefreshTokenException("Refresh token inconnu"));
+
+        assertThatThrownBy(() -> authService.refresh(new RefreshRequest("bad")))
+                .isInstanceOf(InvalidRefreshTokenException.class);
     }
 }

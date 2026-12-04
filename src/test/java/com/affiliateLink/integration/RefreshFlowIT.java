@@ -1,0 +1,91 @@
+package com.affiliateLink.integration;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.ResultActions;
+
+import com.jayway.jsonpath.JsonPath;
+
+/** Parcours réel : login, refresh, rotation, réutilisation, suspension. */
+class RefreshFlowIT extends AbstractIntegrationTest {
+
+    private static final String PASSWORD = "Password123!";
+
+    private record Tokens(String access, String refresh) {
+    }
+
+    private Tokens tokensOf(ResultActions result) throws Exception {
+        String json = result.andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        return new Tokens(JsonPath.read(json, "$.accessToken"), JsonPath.read(json, "$.refreshToken"));
+    }
+
+    private Tokens login(String email) throws Exception {
+        return tokensOf(anonymousMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"%s\",\"password\":\"%s\"}".formatted(email, PASSWORD))));
+    }
+
+    private ResultActions refresh(String refreshToken) throws Exception {
+        return anonymousMvc.perform(post("/api/auth/refresh").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"refreshToken\":\"%s\"}".formatted(refreshToken)));
+    }
+
+    /** Publisher actif ; renvoie son email. */
+    private String activePublisherEmail() throws Exception {
+        String email = uniqueEmail();
+        setProfileStatus(createPublisher(email), "ACTIVE");
+        return email;
+    }
+
+    @Test
+    void aRefreshGivesANewPairAndTheNewAccessTokenWorks() throws Exception {
+        Tokens first = login(activePublisherEmail());
+
+        Tokens second = tokensOf(refresh(first.refresh()));
+
+        assertThat(second.refresh()).isNotEqualTo(first.refresh());
+        anonymousMvc.perform(get("/api/offres").header("Authorization", "Bearer " + second.access()))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void aRefreshTokenCanOnlyBeUsedOnce() throws Exception {
+        Tokens first = login(activePublisherEmail());
+        refresh(first.refresh()).andExpect(status().isOk());
+
+        refresh(first.refresh()).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void reusingAnOldTokenAlsoRevokesTheNewOne() throws Exception {
+        Tokens first = login(activePublisherEmail());
+        Tokens second = tokensOf(refresh(first.refresh()));
+
+        refresh(first.refresh()).andExpect(status().isUnauthorized());   // réutilisation détectée
+
+        // Prouve que la révocation de toute la famille a été enregistrée malgré l'exception (noRollbackFor)
+        refresh(second.refresh()).andExpect(status().isUnauthorized());
+        assertThat(count("SELECT COUNT(*) FROM profile_refresh_tokens WHERE revoked = false")).isZero();
+    }
+
+    @Test
+    void aSuspendedProfileCannotRenewItsSession() throws Exception {
+        String email = uniqueEmail();
+        long id = createPublisher(email);
+        setProfileStatus(id, "ACTIVE");
+        Tokens tokens = login(email);
+
+        setProfileStatus(id, "SUSPENDED");
+
+        refresh(tokens.refresh()).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void anUnknownRefreshTokenIsRefused() throws Exception {
+        refresh("token-invente").andExpect(status().isUnauthorized());
+    }
+}

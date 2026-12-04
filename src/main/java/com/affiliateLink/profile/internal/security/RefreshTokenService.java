@@ -80,9 +80,9 @@ class RefreshTokenService {
      * réponse.
      */
     @Transactional
-    String create(Long profileId) {
+    String create(Long profileId) {// token nouvaux f login:> AuthService.login
         // issue : rotate function li f Type Rotation a profile, et create(id) pour
-        // login donc les deux utilisé méme issue 
+        // login donc les deux utilisé méme issue
         return issue(profileRepository.getReferenceById(profileId)); // pas de SELECT
     }
 
@@ -96,9 +96,10 @@ class RefreshTokenService {
      * et la révocation ne serait jamais enregistrée.
      */
     @Transactional(noRollbackFor = InvalidRefreshTokenException.class)
-    Rotation rotate(String rawToken) {// khas irje3 AuthService bash i9ad access token jdid b jwtService.generateAccessToken + refresh token
+    Rotation rotate(String rawToken) {// khas irje3 AuthService bash i9ad access token jdid b
+                                      // jwtService.generateAccessToken + refresh token
         RefreshToken current = verify(rawToken);
-        current.revoke(); // usage unique
+        current.revoke(); // usage unique revoked = true
 
         Profile profile = current.getProfile();
         return new Rotation(ProfilePrincipal.from(profile), issue(profile));
@@ -111,14 +112,13 @@ class RefreshTokenService {
      * statut du profil.
      */
     @Transactional(noRollbackFor = InvalidRefreshTokenException.class) //
-    RefreshToken verify(String rawToken) {
+    RefreshToken verify(String rawToken) {// check exist? revok? expira? profile ACTIVE؟
         RefreshToken token = refreshTokenRepository.findByTokenHash(hash(rawToken))
                 .orElseThrow(() -> new InvalidRefreshTokenException("Refresh token inconnu"));
         Profile profile = token.getProfile();
 
         if (token.isRevoked()) {
-            // Un token déjà utilisé revient : il a probablement été volé. On coupe toute la
-            // famille.
+            // Un token déjà utilisé revient : il a probablement été volé. On coupe toute la famille.
             int revoked = refreshTokenRepository.revokeAllByProfileId(profile.getId());
             log.warn("Refresh token reuse detected: profileId={}, {} token(s) revoked", profile.getId(), revoked);
             throw new InvalidRefreshTokenException("Refresh token révoqué");
@@ -132,7 +132,7 @@ class RefreshTokenService {
         return token;
     }
 
-    private String issue(Profile profile) {
+    private String issue(Profile profile) {// create token
         byte[] bytes = new byte[32]; // 256 bits d'aléa
         RANDOM.nextBytes(bytes);
         String rawToken = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
