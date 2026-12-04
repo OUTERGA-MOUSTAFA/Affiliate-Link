@@ -13,7 +13,7 @@ spring:
   datasource:
     url: jdbc:postgresql://127.0.0.1:5433/affiliatelink
     username: postgres
-    password: admin
+    password: ${DB_PASSWORD}
     driver-class-name: org.postgresql.Driver
   data:
     web:
@@ -39,3 +39,4 @@ jwt:
   secret: ${JWT_SECRET}          # jamais de valeur ici : variable d'environnement
   access-expiration: 15m         # Duration Spring : 15m, 900s, PT15M
   refresh-expiration: 7d  # 7 days
+  refresh-purge-cron: "0 0 3 * * *"

@@ -2,6 +2,7 @@ package com.affiliateLink.profile.internal.security;
 
 import java.time.Duration;
 
+import org.hibernate.validator.constraints.time.DurationMin;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.validation.annotation.Validated;
 
@@ -16,6 +17,6 @@ import jakarta.validation.constraints.NotNull;
 @ConfigurationProperties (prefix = "jwt")
 record JwtProperties(
         @NotBlank String secret,              // clé HMAC encodée en base64
-        @NotNull Duration accessExpiration,
-        @NotNull Duration refreshExpiration) {
+        @NotNull @DurationMin(seconds = 1) Duration accessExpiration,
+        @NotNull @DurationMin(seconds = 1) Duration refreshExpiration) {
 }

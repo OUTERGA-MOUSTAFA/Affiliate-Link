@@ -9,10 +9,11 @@ import org.springframework.stereotype.Service;
 
 import com.affiliateLink.profile.internal.dto.AuthResponse;
 import com.affiliateLink.profile.internal.dto.LoginRequest;
+import com.affiliateLink.profile.internal.dto.RefreshRequest;
 
 import org.springframework.transaction.annotation.Transactional;
 
-@Service 
+@Service
 public class AuthService {
 
     private static final Logger log = LoggerFactory.getLogger(AuthService.class);
@@ -22,18 +23,19 @@ public class AuthService {
     private final RefreshTokenService refreshTokenService;
 
     AuthService(AuthenticationManager authenticationManager,
-                JwtService jwtService,
-                RefreshTokenService refreshTokenService) {
+            JwtService jwtService,
+            RefreshTokenService refreshTokenService) {
         this.authenticationManager = authenticationManager;
         this.jwtService = jwtService;
         this.refreshTokenService = refreshTokenService;
     }
 
     /**
-     * Lève BadCredentialsException (401), DisabledException ou LockedException (403) :
+     * Lève BadCredentialsException (401), DisabledException ou LockedException
+     * (403) :
      * elles sont traduites en ProblemDetail par le GlobalExceptionHandler.
      */
-    @Transactional 
+    @Transactional
     public AuthResponse login(LoginRequest request) {
         Authentication authentication = authenticationManager.authenticate(
                 UsernamePasswordAuthenticationToken.unauthenticated(request.email(), request.password()));
@@ -43,7 +45,19 @@ public class AuthService {
         String accessToken = jwtService.generateAccessToken(principal);
         String refreshToken = refreshTokenService.create(principal.getId());
 
-        log.info("Login succeeded: profileId={}", principal.getId());   // id seulement (loi 09-08)
+        log.info("Login succeeded: profileId={}", principal.getId()); // id seulement (loi 09-08)
         return AuthResponse.bearer(accessToken, refreshToken, jwtService.getAccessExpiration());
+    }
+
+    // الـ noRollbackFor كيخدم غير فالـ méthode اللي عليها. الـ transaction اللي برا
+    // عندها القاعدة ديالها. بلا @Transactional على refresh، الـ transaction الوحيدة 
+    // هي ديال rotate، والإلغاء الجماعي كيتسجل.
+    public AuthResponse refresh(RefreshRequest request) {
+        RefreshTokenService.Rotation rotation = refreshTokenService.rotate(request.refreshToken());
+
+        String accessToken = jwtService.generateAccessToken(rotation.principal());
+
+        log.info("Session renewed: profileId={}", rotation.principal().getId());
+        return AuthResponse.bearer(accessToken, rotation.refreshToken(), jwtService.getAccessExpiration());
     }
 }

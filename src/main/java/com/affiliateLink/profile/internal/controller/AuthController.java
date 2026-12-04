@@ -7,12 +7,13 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.affiliateLink.profile.internal.dto.AuthResponse;
 import com.affiliateLink.profile.internal.dto.LoginRequest;
+import com.affiliateLink.profile.internal.dto.RefreshRequest;
 import com.affiliateLink.profile.internal.security.AuthService;
 
 import jakarta.validation.Valid;
 
-@RestController 
-@RequestMapping ("/api/auth")
+@RestController
+@RequestMapping("/api/auth")
 public class AuthController {
 
     private final AuthService authService;
@@ -21,8 +22,13 @@ public class AuthController {
         this.authService = authService;
     }
 
-    @PostMapping ("/login")
+    @PostMapping("/login")
     public AuthResponse login(@Valid @RequestBody LoginRequest request) {
-        return authService.login(request);    // 200 par défaut
+        return authService.login(request); // 200 par défaut
+    }
+
+    @PostMapping("/refresh")
+    public AuthResponse refresh(@Valid @RequestBody RefreshRequest request) {
+        return authService.refresh(request); // 200, ou 401 via GlobalExceptionHandler
     }
 }
