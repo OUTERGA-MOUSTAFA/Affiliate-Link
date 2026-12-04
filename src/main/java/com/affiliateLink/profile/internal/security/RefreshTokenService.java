@@ -89,8 +89,7 @@ class RefreshTokenService {
     /**
      * Vérifie le token, le révoque et en émet un nouveau (rotation).
      *
-     * noRollbackFor : en cas de réutilisation, verify() révoque tous les tokens du
-     * profil
+     * noRollbackFor : إلى تلاح هاد الخطأ بالضبط (InvalidRefreshTokenException)، ما ديرش Rollback. اعتبر المعاملة ناجحة ودير Commit لجميع التعديلات اللي تدارو قبل ما يتلاح الخطأ، ومن بعد رمي الخطأ للـ Controller باش يجاوب المستخدم.
      * PUIS lève l'exception. Sans noRollbackFor, l'exception annulerait la
      * transaction
      * et la révocation ne serait jamais enregistrée.
