@@ -39,3 +39,4 @@ jwt:
   secret: ${JWT_SECRET}          # jamais de valeur ici : variable d'environnement
   access-expiration: 15m         # Duration Spring : 15m, 900s, PT15M
   refresh-expiration: 7d  # 7 days
+  refresh-purge-cron: "0 0 3 * * *"

@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.ResultActions;
@@ -87,5 +87,15 @@ class RefreshFlowIT extends AbstractIntegrationTest {
     @Test
     void anUnknownRefreshTokenIsRefused() throws Exception {
         refresh("token-invente").andExpect(status().isUnauthorized());
+    }
+
+
+    @Test
+    void anAccessTokenCannotBeUsedAsARefreshToken() throws Exception {
+        Tokens tokens = login(activePublisherEmail());
+
+        refresh(tokens.access())                                   // le JWT à la place du refresh token
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.accessToken").doesNotExist());   // aucun token émis
     }
 }

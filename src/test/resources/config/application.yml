@@ -1,3 +1,3 @@
-# Clé de TEST uniquement (jamais utilisée hors des tests).
-jwt:
-  secret: +Uq53VEHvkXH7tCfsiR0VuD3c6pAGfeFjNSpZ8hsvH4=
+jwt:  # Clé de TEST uniquement (jamais utilisée hors des tests).
+  secret: ...                    # garde ta valeur actuelle
+  refresh-purge-cron: "-"        # pas de tâche planifiée pendant les tests
