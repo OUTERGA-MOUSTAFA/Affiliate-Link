@@ -147,7 +147,7 @@ class RefreshTokenServiceTest {
         assertThatThrownBy(() -> service.rotate(RAW)).hasMessageNotContaining(RAW);
     }
 
-    //  ---------- revoke (logout) ----------
+    // ---------- revoke (logout) ----------
 
     @Test
     void logoutRevokesTheTokenOfTheConnectedProfile() {
@@ -174,5 +174,13 @@ class RefreshTokenServiceTest {
         service.revoke(RAW, 7L); // aucune exception
 
         verify(refreshTokenRepository, never()).revokeAllByProfileId(anyLong());
+    }
+
+    @Test
+    void logoutEverywhereRevokesEveryTokenOfTheProfile() {
+        when(refreshTokenRepository.revokeAllByProfileId(7L)).thenReturn(3);
+
+        assertThat(service.revokeAll(7L)).isEqualTo(3);
+        verify(refreshTokenRepository).revokeAllByProfileId(7L);
     }
 }

@@ -148,7 +148,7 @@ class RefreshTokenService {
     @Transactional
     void revoke(String rawToken, Long currentProfileId) {
         Optional<RefreshToken> found = refreshTokenRepository.findByTokenHash(hash(rawToken));
-        if (found.isEmpty()) { 
+        if (found.isEmpty()) {
             return; // déjà purgé ou inventé : rien à révoquer
         }
 
@@ -158,6 +158,15 @@ class RefreshTokenService {
             return;
         }
         token.revoke(); // enregistré au commit (dirty checking)
+    }
+
+    /**
+     * Déconnexion partout : révoque tous les refresh tokens du profil. Renvoie le
+     * nombre révoqué.
+     */
+    @Transactional
+    int revokeAll(Long profileId) {// logout men toutes  les appareil
+        return refreshTokenRepository.revokeAllByProfileId(profileId);
     }
 
     private String issue(Profile profile) {// create token

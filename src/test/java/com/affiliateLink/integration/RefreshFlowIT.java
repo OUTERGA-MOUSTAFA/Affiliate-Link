@@ -141,4 +141,35 @@ class RefreshFlowIT extends AbstractIntegrationTest {
         logout(tokens.access(), tokens.refresh()).andExpect(status().isNoContent());
         logout(tokens.access(), tokens.refresh()).andExpect(status().isNoContent());
     }
+
+        private ResultActions logoutAll(String accessToken) throws Exception {
+        return anonymousMvc.perform(post("/api/auth/logout-all").header("Authorization", "Bearer " + accessToken));
+    }
+
+    @Test
+    void logoutEverywhereEndsTheSessionsOfAllDevices() throws Exception {
+        String email = activePublisherEmail();
+        Tokens laptop = login(email);
+        Tokens phone = login(email);
+
+        logoutAll(laptop.access()).andExpect(status().isNoContent());
+
+        refresh(laptop.refresh()).andExpect(status().isUnauthorized());
+        refresh(phone.refresh()).andExpect(status().isUnauthorized());   // l'autre appareil aussi
+    }
+
+    @Test
+    void logoutEverywhereDoesNotTouchOtherProfiles() throws Exception {
+        Tokens me = login(activePublisherEmail());
+        Tokens someoneElse = login(activePublisherEmail());
+
+        logoutAll(me.access()).andExpect(status().isNoContent());
+
+        refresh(someoneElse.refresh()).andExpect(status().isOk());
+    }
+
+    @Test
+    void logoutEverywhereRequiresAnAccessToken() throws Exception {
+        anonymousMvc.perform(post("/api/auth/logout-all")).andExpect(status().isUnauthorized());
+    }
 }

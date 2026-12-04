@@ -70,4 +70,10 @@ public class AuthService {
         refreshTokenService.revoke(request.refreshToken(), current.id());
         log.info("Logout: profileId={}", current.id());
     }
+
+    /** Révoque les refresh tokens de tous les appareils du profil connecté. */
+    public void logoutAll(CurrentProfile current) {
+        int revoked = refreshTokenService.revokeAll(current.id());
+        log.info("Logout everywhere: profileId={}, {} token(s) revoked", current.id(), revoked);
+    }
 }

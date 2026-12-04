@@ -38,6 +38,12 @@ public class AuthController {
         authService.logout(request, current);
     }
 
+    @PostMapping("/logout-all")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void logoutAll(@AuthenticationPrincipal CurrentProfile current) {
+        authService.logoutAll(current);
+    }
+    
     @PostMapping("/refresh")
     public AuthResponse refresh(@Valid @RequestBody RefreshRequest request) {
         return authService.refresh(request); // 200, ou 401 via GlobalExceptionHandler
