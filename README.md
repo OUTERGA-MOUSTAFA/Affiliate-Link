@@ -420,7 +420,11 @@ volumes:
 | `POST` | `/api/offres/{id}/campaigns` | Créer une campagne (en `DRAFT`) | `201` / `400` / `404` / `409` |
 | `GET` | `/api/campaigns?status=` | Lister les campagnes (filtre optionnel) | `200` / `400` |
 | `PATCH` | `/api/campaigns/{id}/status` | Changer le statut d'une campagne | `204` / `400` / `404` / `409` |
-
+| POST | `/api/advertisers`, `/api/publishers` | Public | profil + `password` | 201, profil PENDING |
+| POST | `/api/auth/login` | Public | `{email, password}` | 200 `{accessToken, refreshToken, tokenType, expiresIn}` |
+| POST | `/api/auth/refresh` | Public | `{refreshToken}` | 200 nouvelle paire (l'ancien refresh token est révoqué) |
+| POST | `/api/auth/logout` | Authentifié | `{refreshToken}` | 204, ce refresh token est révoqué |
+| POST | `/api/auth/logout-all` | Authentifié | — | 204, tous les refresh tokens du profil sont révoqués |
 ### Module profile
 
 | Méthode | Endpoint | Réponses |
@@ -822,7 +826,10 @@ Exemple :
 - Access token : 15 min (JWT signé, contient `sub` et `role`, aucune donnée personnelle).
 - Refresh token : 7 jours, opaque, stocké haché, renouvelé à chaque usage (rotation).
 - Réutilisation d'un refresh token révoqué : tous les tokens du profil sont révoqués.
-Justification : ...
+Justification : 15 minutes limitent l'usage d'un access token volé, qui ne peut pas
+être révoqué. 7 jours évitent de redemander le mot de passe à un utilisateur actif.
+La rotation rend chaque refresh token à usage unique, ce qui permet de détecter un vol
+(RFC 9700 §4.14). Durées réglables par `jwt.access-expiration` et `jwt.refresh-expiration`.
 
 ### Choix d'architecture
 La sécurité vit dans `profile/internal/security` ; seuls `CurrentProfile` et `Role` sont publics.
@@ -835,7 +842,16 @@ Détails : [ADR-001](docs/adr-001-securite-dans-profile.md),
 
 ## Limites connues
 
-- **Pas d'authentification** : rien ne vérifie qu'un advertiser modifie bien *sa propre* offre. La sécurité est prévue au sprint suivant.
+- **L'access token reste valide après une déconnexion** : un JWT est vérifié sans
+  consulter la base, il ne peut donc pas être révoqué. Après `/api/auth/logout`
+  (ou `/logout-all`, ou une suspension), l'access token déjà émis fonctionne
+  jusqu'à son expiration, **au plus 15 minutes**. Le refresh token, lui, est
+  révoqué immédiatement : la session ne peut plus être prolongée. Une liste de
+  tokens révoqués consultée à chaque requête supprimerait cette fenêtre, au prix
+  d'un accès base par requête ; la durée courte de l'access token est le compromis retenu.
+- **Renouvellements simultanés** : si le client envoie deux `/api/auth/refresh` en
+  parallèle avec le même refresh token, le second est vu comme une réutilisation et
+  révoque toute la session. Le client doit n'effectuer qu'un renouvellement à la fois.
 - **Notification des publishers** : tant que le module `affiliate` n'existe pas, aucun lien n'unit un publisher à une campagne. La notification est donc destinée à **tous les publishers actifs**, et elle se limite à un message dans les logs.
 - La réactivation d'un advertiser ne réactive **pas** automatiquement ses campagnes : elles restent en `PAUSED` et l'advertiser les réactive explicitement.
 - `OfferApi` est volontairement minimale (une seule méthode) : elle anticipe le futur module `affiliate`.
