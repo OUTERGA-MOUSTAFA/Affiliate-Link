@@ -30,8 +30,10 @@ class RefreshTokenServiceTest {
 
     private static final String RAW = "raw-refresh-token";
 
-    @Mock RefreshTokenRepository refreshTokenRepository;
-    @Mock ProfileRepository profileRepository;
+    @Mock
+    RefreshTokenRepository refreshTokenRepository;
+    @Mock
+    ProfileRepository profileRepository;
 
     private RefreshTokenService service;
 
@@ -74,7 +76,8 @@ class RefreshTokenServiceTest {
 
         RefreshToken saved = lastSaved();
         assertThat(saved.getTokenHash()).isNotEqualTo(raw).isEqualTo(RefreshTokenService.hash(raw)).hasSize(64);
-        assertThat(saved.getExpiresAt()).isBetween(before.plus(Duration.ofDays(7)), Instant.now().plus(Duration.ofDays(7)));
+        assertThat(saved.getExpiresAt()).isBetween(before.plus(Duration.ofDays(7)),
+                Instant.now().plus(Duration.ofDays(7)));
     }
 
     @Test
@@ -92,7 +95,7 @@ class RefreshTokenServiceTest {
 
         RefreshTokenService.Rotation rotation = service.rotate(RAW);
 
-        assertThat(old.isRevoked()).isTrue();                                  // usage unique
+        assertThat(old.isRevoked()).isTrue(); // usage unique
         assertThat(rotation.principal().getId()).isEqualTo(7L);
         assertThat(rotation.refreshToken()).isNotEqualTo(RAW);
         assertThat(lastSaved().getTokenHash()).isEqualTo(RefreshTokenService.hash(rotation.refreshToken()));
@@ -119,7 +122,7 @@ class RefreshTokenServiceTest {
     @Test
     void aReusedTokenRevokesEveryTokenOfTheProfile() {
         RefreshToken old = storedToken(activeAdvertiser(), Duration.ofDays(7));
-        old.revoke();                                                         // déjà utilisé une fois
+        old.revoke(); // déjà utilisé une fois
 
         assertThatThrownBy(() -> service.rotate(RAW)).isInstanceOf(InvalidRefreshTokenException.class);
         verify(refreshTokenRepository).revokeAllByProfileId(7L);
@@ -142,5 +145,34 @@ class RefreshTokenServiceTest {
         when(refreshTokenRepository.findByTokenHash(any())).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.rotate(RAW)).hasMessageNotContaining(RAW);
+    }
+
+    //  ---------- revoke (logout) ----------
+
+    @Test
+    void logoutRevokesTheTokenOfTheConnectedProfile() {
+        RefreshToken token = storedToken(activeAdvertiser(), Duration.ofDays(7)); // profil 7
+
+        service.revoke(RAW, 7L);
+
+        assertThat(token.isRevoked()).isTrue();
+    }
+
+    @Test
+    void logoutCannotRevokeTheTokenOfAnotherProfile() {
+        RefreshToken token = storedToken(activeAdvertiser(), Duration.ofDays(7)); // profil 7
+
+        service.revoke(RAW, 8L); // connecté : profil 8
+
+        assertThat(token.isRevoked()).isFalse();
+    }
+
+    @Test
+    void logoutWithAnUnknownTokenDoesNothing() {
+        when(refreshTokenRepository.findByTokenHash(any())).thenReturn(Optional.empty());
+
+        service.revoke(RAW, 7L); // aucune exception
+
+        verify(refreshTokenRepository, never()).revokeAllByProfileId(anyLong());
     }
 }

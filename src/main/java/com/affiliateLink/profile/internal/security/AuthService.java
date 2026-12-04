@@ -7,6 +7,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 
+import com.affiliateLink.profile.CurrentProfile;
 import com.affiliateLink.profile.internal.dto.AuthResponse;
 import com.affiliateLink.profile.internal.dto.LoginRequest;
 import com.affiliateLink.profile.internal.dto.RefreshRequest;
@@ -50,7 +51,7 @@ public class AuthService {
     }
 
     // الـ noRollbackFor كيخدم غير فالـ méthode اللي عليها. الـ transaction اللي برا
-    // عندها القاعدة ديالها. بلا @Transactional على refresh، الـ transaction الوحيدة 
+    // عندها القاعدة ديالها. بلا @Transactional على refresh، الـ transaction الوحيدة
     // هي ديال rotate، والإلغاء الجماعي كيتسجل.
     public AuthResponse refresh(RefreshRequest request) {
         RefreshTokenService.Rotation rotation = refreshTokenService.rotate(request.refreshToken());
@@ -59,5 +60,14 @@ public class AuthService {
 
         log.info("Session renewed: profileId={}", rotation.principal().getId());
         return AuthResponse.bearer(accessToken, rotation.refreshToken(), jwtService.getAccessExpiration());
+    }
+
+    /**
+     * Révoque le refresh token du profil connecté. L'access token expire seul (≤ 15
+     * min).
+     */
+    public void logout(RefreshRequest request, CurrentProfile current) {
+        refreshTokenService.revoke(request.refreshToken(), current.id());
+        log.info("Logout: profileId={}", current.id());
     }
 }
