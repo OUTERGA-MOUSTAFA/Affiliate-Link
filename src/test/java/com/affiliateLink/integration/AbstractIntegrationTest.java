@@ -21,6 +21,7 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
@@ -30,6 +31,8 @@ import org.springframework.web.context.WebApplicationContext;
 import com.affiliateLink.PostgresTestConfiguration;
 import com.affiliateLink.profile.CurrentProfile;
 import com.affiliateLink.profile.Role;
+import com.affiliateLink.profile.internal.entity.Admin;
+import com.affiliateLink.profile.internal.repository.ProfileRepository;
 import com.jayway.jsonpath.JsonPath;
 
 @SpringBootTest
@@ -101,11 +104,23 @@ abstract class AbstractIntegrationTest {
 
     @BeforeEach
     void startFromAnEmptyDatabase() {
-        jdbcTemplate.execute("""
-                TRUNCATE TABLE offer_offer_tags, offer_campaigns, offer_offers, offer_tags,
-                               profile_refresh_tokens,
-                               profile_publishers, profile_advertisers, profile_profiles, event_publication
-                RESTART IDENTITY CASCADE""");
+        jdbcTemplate.execute(
+                """
+                        TRUNCATE TABLE offer_offer_tags, offer_campaigns, offer_offers, offer_tags,
+                                        profile_refresh_tokens,
+                                        profile_admins, profile_publishers, profile_advertisers, profile_profiles, event_publication
+                         RESTART IDENTITY CASCADE""");
+    }
+
+    @Autowired
+    private ProfileRepository profileRepository;
+    @Autowired
+    private PasswordEncoder passwordEncoder;
+    /** Admin ACTIVE en base (pas d'endpoint d'inscription pour les admins). */
+    protected long activeAdmin(String email) {
+        Admin admin = new Admin(email, passwordEncoder.encode(PASSWORD));
+        admin.activate();
+        return profileRepository.save(admin).getId();
     }
 
     protected long count(String sql) {
