@@ -34,11 +34,13 @@ public class OfferController {
 
     @PostMapping("")
     @ResponseStatus(HttpStatus.CREATED) // 201
+    @PreAuthorize("hasAnyRole('ADVERTISER', 'ADMIN')")
     public OfferResponse create(@Valid @RequestBody OfferCreateRequest request) {
         return offerService.create(request);
     }
 
     @PutMapping("/{id}") // 200
+    @PreAuthorize("hasAnyRole('ADVERTISER', 'ADMIN')")
     public OfferResponse update(@PathVariable Long id,
             @Valid @RequestBody OfferUpdateRequest request) {
         return offerService.update(id, request);
