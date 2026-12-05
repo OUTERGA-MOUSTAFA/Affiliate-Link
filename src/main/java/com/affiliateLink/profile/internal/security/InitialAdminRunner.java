@@ -10,7 +10,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.affiliateLink.profile.internal.entity.Admin;
 import com.affiliateLink.profile.internal.repository.ProfileRepository;
-
 /** Crée l'admin initial au démarrage s'il n'existe pas. Aucun secret dans le code. */
 @Component
 public class InitialAdminRunner implements ApplicationRunner {

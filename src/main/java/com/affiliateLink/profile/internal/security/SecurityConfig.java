@@ -19,7 +19,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
-
+// import com.affiliateLink.profile.internal.security.InitialAdminProperties;
 import jakarta.servlet.DispatcherType;
 
 @Configuration
@@ -51,7 +51,7 @@ class SecurityConfig {
                         // Inscription
                         .requestMatchers(HttpMethod.POST, "/api/advertisers", "/api/publishers").permitAll()
                         // Gestion des profils (suspension...) : administrateur seulement
-                        .requestMatchers("/api/admin/**").hasRole("ADMIN")
+                        .requestMatchers("/api/admin/**").hasRole("ADMIN")// admin/profiles/{id}/status
                         // Tout le reste : un access token valide
                         .anyRequest().authenticated())
                 .build();
