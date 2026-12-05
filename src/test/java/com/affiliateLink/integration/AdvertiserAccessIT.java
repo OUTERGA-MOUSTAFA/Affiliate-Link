@@ -5,6 +5,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 
 import java.time.LocalDate;
 
@@ -76,5 +78,20 @@ class AdvertiserAccessIT extends AbstractIntegrationTest {
                 .andExpect(status().isForbidden());
         anonymousMvc.perform(asAdvertiser(get("/api/advertisers"))).andExpect(status().isForbidden());
         anonymousMvc.perform(asAdvertiser(get("/api/publishers"))).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void anAdminCannotCreateAnOffer() throws Exception {
+        mockMvc.perform(post("/api/offres").contentType(MediaType.APPLICATION_JSON).content(offerBody()))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void aForbiddenWriteIsReturnedAsProblemDetail() throws Exception {
+        mockMvc.perform(post("/api/offres").contentType(MediaType.APPLICATION_JSON).content(offerBody()))
+                .andExpect(status().isForbidden())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.status").value(403))
+                .andExpect(jsonPath("$.detail").value("Accès refusé"));
     }
 }

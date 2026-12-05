@@ -34,21 +34,21 @@ public class OfferController {
 
     @PostMapping("")
     @ResponseStatus(HttpStatus.CREATED) // 201
-    @PreAuthorize("hasAnyRole('ADVERTISER', 'ADMIN')")
+    @PreAuthorize("hasAnyRole('ADVERTISER')")
     //DispatcherServlet → lire JSON + @Valid → proxy de @PreAuthorize → mon méthode
     public OfferResponse create(@Valid @RequestBody OfferCreateRequest request) {
         return offerService.create(request);
     }
 
     @PutMapping("/{id}") // 200
-    @PreAuthorize("hasAnyRole('ADVERTISER', 'ADMIN')")
+    @PreAuthorize("hasAnyRole('ADVERTISER')")
     public OfferResponse update(@PathVariable Long id,
         //DispatcherServlet → lire JSON + @Valid → proxy de @PreAuthorize → mon méthode
             @Valid @RequestBody OfferUpdateRequest request) {
         return offerService.update(id, request);
     }
 
-    //Lecture ouverte à tout profil connecté : advertiser, publisher ou admin.
+    //Lecture ouverte à tout profil connecté : advertiser, publisher 
     @GetMapping
     @PreAuthorize("isAuthenticated()")// isAuthenticated() = "have access token active kif ma kan roll dyale user
     public PageResponse<OfferSummaryResponse> search(
