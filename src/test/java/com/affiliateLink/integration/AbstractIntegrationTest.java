@@ -82,15 +82,21 @@ abstract class AbstractIntegrationTest {
                 List.of(new SimpleGrantedAuthority("ROLE_ADVERTISER"))));
     }
 
+    /**
+     * Propriétaire de l'offre, ou 0 si elle n'existe pas (le test attend alors un
+     * 404 du service).
+     */
     private long ownerOfOffer(long offerId) {
-        return jdbcTemplate.queryForObject(
-                "SELECT advertiser_id FROM offer_offers WHERE id = ?", Long.class, offerId);
+        return jdbcTemplate.queryForList(
+                "SELECT advertiser_id FROM offer_offers WHERE id = ?", Long.class, offerId)
+                .stream().findFirst().orElse(0L);
     }
 
     private long ownerOfCampaign(long campaignId) {
-        return jdbcTemplate.queryForObject("""
+        return jdbcTemplate.queryForList("""
                 SELECT o.advertiser_id FROM offer_campaigns c JOIN offer_offers o ON o.id = c.offer_id
-                WHERE c.id = ?""", Long.class, campaignId);
+                WHERE c.id = ?""", Long.class, campaignId)
+                .stream().findFirst().orElse(0L);
     }
 
     @BeforeEach

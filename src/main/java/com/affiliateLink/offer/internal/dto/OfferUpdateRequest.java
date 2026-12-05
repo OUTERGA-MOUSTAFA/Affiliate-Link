@@ -2,7 +2,7 @@ package com.affiliateLink.offer.internal.dto;
 
 import java.util.Set;
 
-import com.affiliateLink.common.Niche;
+import com.affiliateLink.offer.internal.entity.Niche;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;

@@ -49,7 +49,7 @@ public class CampaignController {
 
     @PatchMapping("/campaigns/{id}/status")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    @PreAuthorize("hasAnyRole('ADVERTISER')")
+    @PreAuthorize("hasAnyRole('ADVERTISER', 'ADMIN')")
     public void updateStatus(@PathVariable Long id,
             @Valid @RequestBody CampaignStatusUpdateRequest request) {
             ///DispatcherServlet → lire JSON + @Valid → proxy de @PreAuthorize → mon méthode

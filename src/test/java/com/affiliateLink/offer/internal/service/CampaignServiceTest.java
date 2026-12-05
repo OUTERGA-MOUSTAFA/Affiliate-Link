@@ -20,11 +20,11 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import com.affiliateLink.common.ConflictException;
 import com.affiliateLink.common.InvalidStatusTransitionException;
-import com.affiliateLink.common.Niche;
 import com.affiliateLink.common.ResourceNotFoundException;
 import com.affiliateLink.offer.internal.dto.CampaignCreateRequest;
 import com.affiliateLink.offer.internal.entity.Campaign;
 import com.affiliateLink.offer.internal.entity.CampaignStatus;
+import com.affiliateLink.offer.internal.entity.Niche;
 import com.affiliateLink.offer.internal.entity.Offer;
 import com.affiliateLink.offer.internal.entity.PayoutModel;
 import com.affiliateLink.offer.internal.mapper.CampaignMapper;

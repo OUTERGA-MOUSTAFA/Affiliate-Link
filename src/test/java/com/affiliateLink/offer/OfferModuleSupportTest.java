@@ -8,9 +8,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
-import com.affiliateLink.common.Niche;
 import com.affiliateLink.offer.internal.entity.Campaign;
 import com.affiliateLink.offer.internal.entity.CampaignStatus;
+import com.affiliateLink.offer.internal.entity.Niche;
 import com.affiliateLink.offer.internal.entity.Offer;
 import com.affiliateLink.offer.internal.entity.PayoutModel;
 import com.affiliateLink.offer.internal.repository.CampaignRepository;

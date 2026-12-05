@@ -8,7 +8,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
-import com.affiliateLink.common.Niche;
+import com.affiliateLink.offer.internal.entity.Niche;
 
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validation;

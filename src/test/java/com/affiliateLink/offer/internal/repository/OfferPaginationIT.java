@@ -18,7 +18,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import com.affiliateLink.PostgresTestConfiguration;
-import com.affiliateLink.common.Niche;
+import com.affiliateLink.offer.internal.entity.Niche;
 import com.affiliateLink.offer.internal.entity.Offer;
 
 import jakarta.persistence.EntityManager;

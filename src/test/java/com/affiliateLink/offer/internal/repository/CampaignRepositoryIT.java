@@ -17,9 +17,9 @@ import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
 
 import com.affiliateLink.PostgresTestConfiguration;
-import com.affiliateLink.common.Niche;
 import com.affiliateLink.offer.internal.entity.Campaign;
 import com.affiliateLink.offer.internal.entity.CampaignStatus;
+import com.affiliateLink.offer.internal.entity.Niche;
 import com.affiliateLink.offer.internal.entity.Offer;
 import com.affiliateLink.offer.internal.entity.PayoutModel;
 

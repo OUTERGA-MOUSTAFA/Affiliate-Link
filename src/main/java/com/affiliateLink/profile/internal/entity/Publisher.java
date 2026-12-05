@@ -1,6 +1,6 @@
 package com.affiliateLink.profile.internal.entity;
 
-import com.affiliateLink.common.Niche;
+import com.affiliateLink.offer.internal.entity.Niche;
 import com.affiliateLink.profile.Role;
 
 import jakarta.persistence.Column;

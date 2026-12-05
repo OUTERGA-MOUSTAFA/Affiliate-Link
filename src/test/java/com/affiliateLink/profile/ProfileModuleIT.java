@@ -12,8 +12,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.affiliateLink.PostgresTestConfiguration;
 import com.affiliateLink.common.InvalidStatusTransitionException;
-import com.affiliateLink.common.Niche;
 import com.affiliateLink.common.ResourceNotFoundException;
+import com.affiliateLink.offer.internal.entity.Niche;
 import com.affiliateLink.profile.internal.entity.Advertiser;
 import com.affiliateLink.profile.internal.entity.ProfileStatus;
 import com.affiliateLink.profile.internal.entity.Publisher;

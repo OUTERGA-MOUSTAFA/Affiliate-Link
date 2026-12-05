@@ -40,7 +40,6 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import com.affiliateLink.common.ConflictException;
-import com.affiliateLink.common.Niche;
 import com.affiliateLink.common.ResourceNotFoundException;
 import com.affiliateLink.offer.internal.dto.CampaignResponse;
 import com.affiliateLink.offer.internal.dto.OfferCreateRequest;
@@ -49,6 +48,7 @@ import com.affiliateLink.offer.internal.dto.OfferSummaryResponse;
 import com.affiliateLink.offer.internal.dto.OfferUpdateRequest;
 import com.affiliateLink.offer.internal.dto.PageResponse;
 import com.affiliateLink.offer.internal.entity.CampaignStatus;
+import com.affiliateLink.offer.internal.entity.Niche;
 import com.affiliateLink.offer.internal.entity.PayoutModel;
 import com.affiliateLink.offer.internal.service.OfferService;
 

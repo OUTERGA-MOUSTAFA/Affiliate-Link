@@ -3,7 +3,7 @@ package com.affiliateLink.offer.internal.dto;
 import java.time.Instant;
 import java.util.Set;
 
-import com.affiliateLink.common.Niche;
+import com.affiliateLink.offer.internal.entity.Niche;
 
 public record OfferSummaryResponse(
                 Long id,
