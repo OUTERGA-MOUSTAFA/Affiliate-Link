@@ -94,4 +94,21 @@ class AdvertiserAccessIT extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.status").value(403))
                 .andExpect(jsonPath("$.detail").value("Accès refusé"));
     }
+
+        @Test
+    void anAdminCannotCreateACampaign() throws Exception {
+        mockMvc.perform(post("/api/offres/{id}/campaigns", offerId)
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"name":"Admin","startDate":"%s","endDate":"%s","budget":1000.00,"payoutModel":"CPC","payoutValue":0.50}
+                                """.formatted(LocalDate.now(), LocalDate.now().plusDays(30))))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void anAdminCanChangeACampaignStatus() throws Exception {
+        // modération : l'admin peut activer/mettre en pause une campagne
+        mockMvc.perform(patch("/api/campaigns/{id}/status", campaignId)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"ACTIVE\"}"))
+                .andExpect(status().isNoContent());
+    }
 }
