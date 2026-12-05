@@ -18,6 +18,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
@@ -101,6 +102,7 @@ class AdvertiserControllerIT {
     }
 
     @Test
+    @WithMockUser(roles = "ADMIN") // GET des listes protégé par @PreAuthorize (ADMIN)
     void findAllReturns200WithTheList() throws Exception {
         when(advertiserService.findAll()).thenReturn(List.of(advertiser()));
 

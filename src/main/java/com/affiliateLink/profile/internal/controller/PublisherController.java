@@ -3,6 +3,7 @@ package com.affiliateLink.profile.internal.controller;
 import java.util.List;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -33,7 +34,8 @@ public class PublisherController {
         return PublisherResponse.from(publisherService.create(request));
     }
 
-    @GetMapping("publishers")
+    @GetMapping("/publishers")
+    @PreAuthorize("hasRole('ADMIN')")
     public List<PublisherResponse> findAll() {
         return publisherService.findAll().stream()
                 .map(PublisherResponse::from)
