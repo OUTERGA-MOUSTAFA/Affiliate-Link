@@ -16,185 +16,199 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 class CampaignJourneyIT extends AbstractIntegrationTest {
 
-    // ---------- l'advertiser doit être actif ----------
+        private long ownerOfOffer(long offerId) {
+                return jdbcTemplate.queryForList(
+                                "SELECT advertiser_id FROM offer_offers WHERE id = ?", Long.class, offerId)
+                                .stream().findFirst().orElse(0L);
+        }
 
-    @Test
-    void aPendingAdvertiserCannotPublishAnOffer() throws Exception {
-        long pending = createAdvertiser(uniqueEmail(), "Acme");
+        private long ownerOfCampaign(long campaignId) {
+                return jdbcTemplate.queryForList("""
+                                SELECT o.advertiser_id FROM offer_campaigns c JOIN offer_offers o ON o.id = c.offer_id
+                                WHERE c.id = ?""", Long.class, campaignId)
+                                .stream().findFirst().orElse(0L);
+        }
+        // ---------- l'advertiser doit être actif ----------
 
-        postOffer(pending, "Pro VPN", "TECH").andExpect(status().isConflict());
+        @Test
+        void aPendingAdvertiserCannotPublishAnOffer() throws Exception {
+                long pending = createAdvertiser(uniqueEmail(), "Acme");
 
-        Assertions.assertThat(count("SELECT COUNT(*) FROM offer_offers")).isZero();
-    }
+                postOffer(pending, "Pro VPN", "TECH").andExpect(status().isConflict());
 
-    @Test
-    void anOfferForAnUnknownAdvertiserReturns404() throws Exception {
-        postOffer(999_999L, "Pro VPN", "TECH").andExpect(status().isNotFound());
+                Assertions.assertThat(count("SELECT COUNT(*) FROM offer_offers")).isZero();
+        }
 
-        Assertions.assertThat(count("SELECT COUNT(*) FROM offer_offers")).isZero();
-    }
+        @Test
+        void anOfferForAnUnknownAdvertiserReturns404() throws Exception {
+                postOffer(999_999L, "Pro VPN", "TECH").andExpect(status().isNotFound());
 
-    // ---------- offre et tags ----------
+                Assertions.assertThat(count("SELECT COUNT(*) FROM offer_offers")).isZero();
+        }
 
-    @Test
-    void tagsAreStoredInLowercaseWithoutDuplicatesAndSharedBetweenOffers() throws Exception {
-        long advertiser = activeAdvertiser("Acme");
+        // ---------- offre et tags ----------
 
-        postOffer(advertiser, "Pro VPN", "TECH", "VPN", "Security", " vpn ")
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.tags", containsInAnyOrder("vpn", "security")));
-        postOffer(advertiser, "Cloud Backup", "TECH", "vpn", "Cloud")
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.tags", containsInAnyOrder("vpn", "cloud")));
+        @Test
+        void tagsAreStoredInLowercaseWithoutDuplicatesAndSharedBetweenOffers() throws Exception {
+                long advertiser = activeAdvertiser("Acme");
 
-        List<String> names = jdbcTemplate.queryForList("SELECT name FROM offer_tags ORDER BY name", String.class);
-        Assertions.assertThat(names).containsExactly("cloud", "security", "vpn");   // "vpn" n'existe qu'une fois
-    }
+                postOffer(advertiser, "Pro VPN", "TECH", "VPN", "Security", " vpn ")
+                                .andExpect(status().isCreated())
+                                .andExpect(jsonPath("$.tags", containsInAnyOrder("vpn", "security")));
+                postOffer(advertiser, "Cloud Backup", "TECH", "vpn", "Cloud")
+                                .andExpect(status().isCreated())
+                                .andExpect(jsonPath("$.tags", containsInAnyOrder("vpn", "cloud")));
 
-    // ---------- campagnes ----------
+                List<String> names = jdbcTemplate.queryForList("SELECT name FROM offer_tags ORDER BY name",
+                                String.class);
+                Assertions.assertThat(names).containsExactly("cloud", "security", "vpn"); // "vpn" n'existe qu'une fois
+        }
 
-    @Test
-    void aNewCampaignStartsAsDraft() throws Exception {
-        long offer = createOffer(activeAdvertiser("Acme"), "Pro VPN", "TECH");
+        // ---------- campagnes ----------
 
-        postCampaign(offer, "Winter", LocalDate.now(), LocalDate.now().plusDays(30), "CPC", "0.50")
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.status").value("DRAFT"))
-                .andExpect(jsonPath("$.offerId").value(offer));
-    }
+        @Test
+        void aNewCampaignStartsAsDraft() throws Exception {
+                long offer = createOffer(activeAdvertiser("Acme"), "Pro VPN", "TECH");
 
-    @Test
-    void aCampaignForAnUnknownOfferReturns404() throws Exception {
-        postCampaign(999_999L, "Winter", LocalDate.now(), LocalDate.now().plusDays(30), "CPC", "0.50")
-                .andExpect(status().isNotFound());
-    }
+                postCampaign(offer, "Winter", LocalDate.now(), LocalDate.now().plusDays(30), "CPC", "0.50")
+                                .andExpect(status().isCreated())
+                                .andExpect(jsonPath("$.status").value("DRAFT"))
+                                .andExpect(jsonPath("$.offerId").value(offer));
+        }
 
-    @Test
-    void invalidCampaignsAreRefusedAndNothingIsStored() throws Exception {
-        long offer = createOffer(activeAdvertiser("Acme"), "Pro VPN", "TECH");
-        LocalDate today = LocalDate.now();
+        @Test
+        void aCampaignForAnUnknownOfferReturns404() throws Exception {
+                postCampaign(999_999L, "Winter", LocalDate.now(), LocalDate.now().plusDays(30), "CPC", "0.50")
+                                .andExpect(status().isNotFound());
+        }
 
-        postCampaign(offer, "Bad dates", today, today.minusDays(1), "CPC", "0.50")
-                .andExpect(status().isBadRequest());
-        postCampaign(offer, "Percentage above 100", today, today.plusDays(30), "CPA_PERCENT", "150")
-                .andExpect(status().isBadRequest());
-        postCampaign(offer, "Zero payout", today, today.plusDays(30), "CPL", "0")
-                .andExpect(status().isBadRequest());
+        @Test
+        void invalidCampaignsAreRefusedAndNothingIsStored() throws Exception {
+                long offer = createOffer(activeAdvertiser("Acme"), "Pro VPN", "TECH");
+                LocalDate today = LocalDate.now();
 
-        Assertions.assertThat(count("SELECT COUNT(*) FROM offer_campaigns")).isZero();
-    }
+                postCampaign(offer, "Bad dates", today, today.minusDays(1), "CPC", "0.50")
+                                .andExpect(status().isBadRequest());
+                postCampaign(offer, "Percentage above 100", today, today.plusDays(30), "CPA_PERCENT", "150")
+                                .andExpect(status().isBadRequest());
+                postCampaign(offer, "Zero payout", today, today.plusDays(30), "CPL", "0")
+                                .andExpect(status().isBadRequest());
 
-    // ---------- activations successives ----------
+                Assertions.assertThat(count("SELECT COUNT(*) FROM offer_campaigns")).isZero();
+        }
 
-    @Test
-    void activatingASecondCampaignPausesTheFirstOne() throws Exception {
-        // Given : une offre et deux campagnes
-        long offer = createOffer(activeAdvertiser("Acme"), "Pro VPN", "TECH");
-        long first = createCampaign(offer, "First");
-        long second = createCampaign(offer, "Second");
+        // ---------- activations successives ----------
 
-        // When : on active la première
-        changeCampaignStatus(first, "ACTIVE");
+        @Test
+        void activatingASecondCampaignPausesTheFirstOne() throws Exception {
+                // Given : une offre et deux campagnes
+                long offer = createOffer(activeAdvertiser("Acme"), "Pro VPN", "TECH");
+                long first = createCampaign(offer, "First");
+                long second = createCampaign(offer, "Second");
 
-        // Then
-        mockMvc.perform(get("/api/campaigns").param("status", "ACTIVE"))
-                .andExpect(jsonPath("$.length()").value(1))
-                .andExpect(jsonPath("$[0].id").value(first));
+                // When : on active la première
+                changeCampaignStatus(first, "ACTIVE");
 
-        // When : on active la seconde
-        changeCampaignStatus(second, "ACTIVE");
+                // Then
+                mockMvc.perform(get("/api/campaigns").param("status", "ACTIVE"))
+                                .andExpect(jsonPath("$.length()").value(1))
+                                .andExpect(jsonPath("$[0].id").value(first));
 
-        // Then : la seconde est active, la première est passée en PAUSED
-        mockMvc.perform(get("/api/campaigns").param("status", "ACTIVE"))
-                .andExpect(jsonPath("$.length()").value(1))
-                .andExpect(jsonPath("$[0].id").value(second));
-        mockMvc.perform(get("/api/campaigns").param("status", "PAUSED"))
-                .andExpect(jsonPath("$.length()").value(1))
-                .andExpect(jsonPath("$[0].id").value(first));
-    }
+                // When : on active la seconde
+                changeCampaignStatus(second, "ACTIVE");
 
-    @Test
-    void anOfferIsReturnedWithItsCampaignsAndTheirStatuses() throws Exception {
-        long offer = createOffer(activeAdvertiser("Acme"), "Pro VPN", "TECH");
-        long first = createCampaign(offer, "First");
-        long second = createCampaign(offer, "Second");
-        changeCampaignStatus(first, "ACTIVE");
-        changeCampaignStatus(second, "ACTIVE");
+                // Then : la seconde est active, la première est passée en PAUSED
+                mockMvc.perform(get("/api/campaigns").param("status", "ACTIVE"))
+                                .andExpect(jsonPath("$.length()").value(1))
+                                .andExpect(jsonPath("$[0].id").value(second));
+                mockMvc.perform(get("/api/campaigns").param("status", "PAUSED"))
+                                .andExpect(jsonPath("$.length()").value(1))
+                                .andExpect(jsonPath("$[0].id").value(first));
+        }
 
-        mockMvc.perform(get("/api/offres/{id}", offer))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.campaigns.length()").value(2))
-                .andExpect(jsonPath("$.campaigns[?(@.name=='First')].status", contains("PAUSED")))
-                .andExpect(jsonPath("$.campaigns[?(@.name=='Second')].status", contains("ACTIVE")));
-    }
+        @Test
+        void anOfferIsReturnedWithItsCampaignsAndTheirStatuses() throws Exception {
+                long offer = createOffer(activeAdvertiser("Acme"), "Pro VPN", "TECH");
+                long first = createCampaign(offer, "First");
+                long second = createCampaign(offer, "Second");
+                changeCampaignStatus(first, "ACTIVE");
+                changeCampaignStatus(second, "ACTIVE");
 
-    @Test
-    void aCampaignGoesThroughItsWholeLifecycle() throws Exception {
-        long offer = createOffer(activeAdvertiser("Acme"), "Pro VPN", "TECH");
-        long campaign = createCampaign(offer, "Winter");
+                mockMvc.perform(get("/api/offres/{id}", offer))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.campaigns.length()").value(2))
+                                .andExpect(jsonPath("$.campaigns[?(@.name=='First')].status", contains("PAUSED")))
+                                .andExpect(jsonPath("$.campaigns[?(@.name=='Second')].status", contains("ACTIVE")));
+        }
 
-        changeCampaignStatus(campaign, "ACTIVE");
-        changeCampaignStatus(campaign, "PAUSED");
-        changeCampaignStatus(campaign, "ACTIVE");
-        changeCampaignStatus(campaign, "ENDED");
+        @Test
+        void aCampaignGoesThroughItsWholeLifecycle() throws Exception {
+                long offer = createOffer(activeAdvertiser("Acme"), "Pro VPN", "TECH");
+                long campaign = createCampaign(offer, "Winter");
 
-        mockMvc.perform(get("/api/campaigns").param("status", "ENDED"))
-                .andExpect(jsonPath("$.length()").value(1));
-    }
+                changeCampaignStatus(campaign, "ACTIVE");
+                changeCampaignStatus(campaign, "PAUSED");
+                changeCampaignStatus(campaign, "ACTIVE");
+                changeCampaignStatus(campaign, "ENDED");
 
-    @Test
-    void anEndedCampaignCannotBeReactivated() throws Exception {
-        long offer = createOffer(activeAdvertiser("Acme"), "Pro VPN", "TECH");
-        long campaign = createCampaign(offer, "Winter");
-        changeCampaignStatus(campaign, "ACTIVE");
-        changeCampaignStatus(campaign, "ENDED");
+                mockMvc.perform(get("/api/campaigns").param("status", "ENDED"))
+                                .andExpect(jsonPath("$.length()").value(1));
+        }
 
-        patchCampaignStatus(campaign, "ACTIVE").andExpect(status().isConflict());
+        @Test
+        void anEndedCampaignCannotBeReactivated() throws Exception {
+                long offer = createOffer(activeAdvertiser("Acme"), "Pro VPN", "TECH");
+                long campaign = createCampaign(offer, "Winter");
+                changeCampaignStatus(campaign, "ACTIVE");
+                changeCampaignStatus(campaign, "ENDED");
 
-        mockMvc.perform(get("/api/campaigns").param("status", "ENDED"))
-                .andExpect(jsonPath("$.length()").value(1));
-    }
+                patchCampaignStatus(campaign, "ACTIVE").andExpect(status().isConflict());
 
-    @ParameterizedTest(name = "DRAFT -> {0} is refused")
-    @ValueSource(strings = { "PAUSED", "ENDED", "DRAFT" })
-    void aDraftCampaignCanOnlyBeActivated(String target) throws Exception {
-        long offer = createOffer(activeAdvertiser("Acme"), "Pro VPN", "TECH");
-        long campaign = createCampaign(offer, "Winter");
+                mockMvc.perform(get("/api/campaigns").param("status", "ENDED"))
+                                .andExpect(jsonPath("$.length()").value(1));
+        }
 
-        patchCampaignStatus(campaign, target).andExpect(status().isConflict());
+        @ParameterizedTest(name = "DRAFT -> {0} is refused")
+        @ValueSource(strings = { "PAUSED", "ENDED", "DRAFT" })
+        void aDraftCampaignCanOnlyBeActivated(String target) throws Exception {
+                long offer = createOffer(activeAdvertiser("Acme"), "Pro VPN", "TECH");
+                long campaign = createCampaign(offer, "Winter");
 
-        mockMvc.perform(get("/api/offres/{id}", offer))
-                .andExpect(jsonPath("$.campaigns[0].status").value("DRAFT"));
-    }
+                patchCampaignStatus(campaign, target).andExpect(status().isConflict());
 
-    @Test
-    void aCampaignWhoseEndDatePassedCannotBeActivatedAndKeepsItsStatus() throws Exception {
-        // Given : dates valides à la création (fin > début), mais déjà dans le passé
-        long offer = createOffer(activeAdvertiser("Acme"), "Pro VPN", "TECH");
-        long expired = idOf(postCampaign(offer, "Expired", LocalDate.now().minusDays(10),
-                LocalDate.now().minusDays(1), "CPC", "0.50").andExpect(status().isCreated()));
+                mockMvc.perform(get("/api/offres/{id}", offer))
+                                .andExpect(jsonPath("$.campaigns[0].status").value("DRAFT"));
+        }
 
-        // When / Then
-        patchCampaignStatus(expired, "ACTIVE").andExpect(status().isConflict());
-        mockMvc.perform(get("/api/offres/{id}", offer))
-                .andExpect(jsonPath("$.campaigns[0].status").value("DRAFT"));
-    }
+        @Test
+        void aCampaignWhoseEndDatePassedCannotBeActivatedAndKeepsItsStatus() throws Exception {
+                // Given : dates valides à la création (fin > début), mais déjà dans le passé
+                long offer = createOffer(activeAdvertiser("Acme"), "Pro VPN", "TECH");
+                long expired = idOf(postCampaign(offer, "Expired", LocalDate.now().minusDays(10),
+                                LocalDate.now().minusDays(1), "CPC", "0.50").andExpect(status().isCreated()));
 
-    @Test
-    void aFailedActivationLeavesThePreviouslyActiveCampaignActive() throws Exception {
-        // Given : une campagne active et une campagne expirée sur la même offre
-        long offer = createOffer(activeAdvertiser("Acme"), "Pro VPN", "TECH");
-        long running = createCampaign(offer, "Running");
-        changeCampaignStatus(running, "ACTIVE");
-        long expired = idOf(postCampaign(offer, "Expired", LocalDate.now().minusDays(10),
-                LocalDate.now().minusDays(1), "CPC", "0.50").andExpect(status().isCreated()));
+                // When / Then
+                patchCampaignStatus(expired, "ACTIVE").andExpect(status().isConflict());
+                mockMvc.perform(get("/api/offres/{id}", offer))
+                                .andExpect(jsonPath("$.campaigns[0].status").value("DRAFT"));
+        }
 
-        // When : l'activation échoue
-        patchCampaignStatus(expired, "ACTIVE").andExpect(status().isConflict());
+        @Test
+        void aFailedActivationLeavesThePreviouslyActiveCampaignActive() throws Exception {
+                // Given : une campagne active et une campagne expirée sur la même offre
+                long offer = createOffer(activeAdvertiser("Acme"), "Pro VPN", "TECH");
+                long running = createCampaign(offer, "Running");
+                changeCampaignStatus(running, "ACTIVE");
+                long expired = idOf(postCampaign(offer, "Expired", LocalDate.now().minusDays(10),
+                                LocalDate.now().minusDays(1), "CPC", "0.50").andExpect(status().isCreated()));
 
-        // Then : la transaction est annulée, l'ancienne campagne reste active (atomicité)
-        mockMvc.perform(get("/api/campaigns").param("status", "ACTIVE"))
-                .andExpect(jsonPath("$.length()").value(1))
-                .andExpect(jsonPath("$[0].id").value(running));
-    }
+                // When : l'activation échoue
+                patchCampaignStatus(expired, "ACTIVE").andExpect(status().isConflict());
+
+                // Then : la transaction est annulée, l'ancienne campagne reste active
+                // (atomicité)
+                mockMvc.perform(get("/api/campaigns").param("status", "ACTIVE"))
+                                .andExpect(jsonPath("$.length()").value(1))
+                                .andExpect(jsonPath("$[0].id").value(running));
+        }
 }

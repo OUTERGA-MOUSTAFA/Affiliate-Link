@@ -89,7 +89,7 @@ class AdvertiserSuspensionIT extends AbstractIntegrationTest {
         postOffer(acme, "Another offer", "TECH").andExpect(status().isConflict());
         postCampaign(offer, "Late campaign", LocalDate.now(), LocalDate.now().plusDays(30), "CPC", "0.50")
                 .andExpect(status().isConflict());
-        mockMvc.perform(put("/api/offres/{id}", offer).contentType(MediaType.APPLICATION_JSON).content("""
+        anonymousMvc.perform(put("/api/offres/{id}", offer).contentType(MediaType.APPLICATION_JSON).content("""
                 {"title":"New title","description":"d","landingUrl":"https://example.com","niche":"TECH","tags":[]}"""))
                 .andExpect(status().isConflict());
     }
