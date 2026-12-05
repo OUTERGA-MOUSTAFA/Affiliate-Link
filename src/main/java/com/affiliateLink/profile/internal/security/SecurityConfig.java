@@ -25,7 +25,7 @@ import jakarta.servlet.DispatcherType;
 @Configuration
 @EnableWebSecurity
 @EnableMethodSecurity // Sécurité par méthode ayi method fiha @PreAuthorize bhla had @EnableMethodSecurity ghadi ipassiha
-@EnableConfigurationProperties(JwtProperties.class)
+@EnableConfigurationProperties({ JwtProperties.class, InitialAdminProperties.class })
 class SecurityConfig {
 
     @Bean
