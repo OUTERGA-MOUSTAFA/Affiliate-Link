@@ -8,6 +8,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.HexFormat;
+import java.util.Optional;
 
 import org.springframework.stereotype.Service;
 
@@ -89,7 +90,9 @@ class RefreshTokenService {
     /**
      * Vérifie le token, le révoque et en émet un nouveau (rotation).
      *
-     * noRollbackFor : إلى تلاح هاد الخطأ بالضبط (InvalidRefreshTokenException)، ما ديرش Rollback. اعتبر المعاملة ناجحة ودير Commit لجميع التعديلات اللي تدارو قبل ما يتلاح الخطأ، ومن بعد رمي الخطأ للـ Controller باش يجاوب المستخدم.
+     * noRollbackFor : إلى تلاح هاد الخطأ بالضبط (InvalidRefreshTokenException)، ما
+     * ديرش Rollback. اعتبر المعاملة ناجحة ودير Commit لجميع التعديلات اللي تدارو
+     * قبل ما يتلاح الخطأ، ومن بعد رمي الخطأ للـ Controller باش يجاوب المستخدم.
      * PUIS lève l'exception. Sans noRollbackFor, l'exception annulerait la
      * transaction
      * et la révocation ne serait jamais enregistrée.
@@ -117,7 +120,8 @@ class RefreshTokenService {
         Profile profile = token.getProfile();
 
         if (token.isRevoked()) {
-            // Un token déjà utilisé revient : il a probablement été volé. On coupe toute la famille.
+            // Un token déjà utilisé revient : il a probablement été volé. On coupe toute la
+            // famille.
             int revoked = refreshTokenRepository.revokeAllByProfileId(profile.getId());
             log.warn("Refresh token reuse detected: profileId={}, {} token(s) revoked", profile.getId(), revoked);
             throw new InvalidRefreshTokenException("Refresh token révoqué");
@@ -129,6 +133,40 @@ class RefreshTokenService {
             throw new InvalidRefreshTokenException("Profil non actif");
         }
         return token;
+    }
+
+    /**
+     * Déconnexion : révoque le refresh token s'il appartient au profil connecté.
+     *
+     * Idempotent et silencieux : un token inconnu, déjà révoqué ou appartenant à un
+     * autre
+     * profil ne lève pas d'erreur (répondre 403 révélerait qu'il existe). Pas de
+     * verify() :
+     * l'utilisateur veut sortir, on ne déclenche pas la révocation de toute la
+     * famille.
+     */
+    @Transactional
+    void revoke(String rawToken, Long currentProfileId) {
+        Optional<RefreshToken> found = refreshTokenRepository.findByTokenHash(hash(rawToken));
+        if (found.isEmpty()) {
+            return; // déjà purgé ou inventé : rien à révoquer
+        }
+
+        RefreshToken token = found.get();
+        if (!token.getProfile().getId().equals(currentProfileId)) {
+            log.warn("Logout refused: refresh token not owned by profileId={}", currentProfileId);
+            return;
+        }
+        token.revoke(); // enregistré au commit (dirty checking)
+    }
+
+    /**
+     * Déconnexion partout : révoque tous les refresh tokens du profil. Renvoie le
+     * nombre révoqué.
+     */
+    @Transactional
+    int revokeAll(Long profileId) {// logout men toutes  les appareil
+        return refreshTokenRepository.revokeAllByProfileId(profileId);
     }
 
     private String issue(Profile profile) {// create token

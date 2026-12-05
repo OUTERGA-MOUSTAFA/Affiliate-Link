@@ -11,7 +11,7 @@ import org.springframework.test.web.servlet.ResultActions;
 
 import com.jayway.jsonpath.JsonPath;
 
-/** Parcours réel : login, refresh, rotation, réutilisation, suspension. */
+/** Parcours réel : login, logout, logout-all , refresh, rotation, réutilisation, suspension. */
 class RefreshFlowIT extends AbstractIntegrationTest {
 
     private static final String PASSWORD = "Password123!";
@@ -41,6 +41,13 @@ class RefreshFlowIT extends AbstractIntegrationTest {
         return email;
     }
 
+    private ResultActions logout(String accessToken, String refreshToken) throws Exception {
+        return anonymousMvc.perform(post("/api/auth/logout")
+                .header("Authorization", "Bearer " + accessToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"refreshToken\":\"%s\"}".formatted(refreshToken)));
+    }
+
     @Test
     void aRefreshGivesANewPairAndTheNewAccessTokenWorks() throws Exception {
         Tokens first = login(activePublisherEmail());
@@ -65,9 +72,10 @@ class RefreshFlowIT extends AbstractIntegrationTest {
         Tokens first = login(activePublisherEmail());
         Tokens second = tokensOf(refresh(first.refresh()));
 
-        refresh(first.refresh()).andExpect(status().isUnauthorized());   // réutilisation détectée
+        refresh(first.refresh()).andExpect(status().isUnauthorized()); // réutilisation détectée
 
-        // Prouve que la révocation de toute la famille a été enregistrée malgré l'exception (noRollbackFor)
+        // Prouve que la révocation de toute la famille a été enregistrée malgré
+        // l'exception (noRollbackFor)
         refresh(second.refresh()).andExpect(status().isUnauthorized());
         assertThat(count("SELECT COUNT(*) FROM profile_refresh_tokens WHERE revoked = false")).isZero();
     }
@@ -89,13 +97,79 @@ class RefreshFlowIT extends AbstractIntegrationTest {
         refresh("token-invente").andExpect(status().isUnauthorized());
     }
 
-
     @Test
     void anAccessTokenCannotBeUsedAsARefreshToken() throws Exception {
         Tokens tokens = login(activePublisherEmail());
 
-        refresh(tokens.access())                                   // le JWT à la place du refresh token
+        refresh(tokens.access()) // le JWT à la place du refresh token
                 .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.accessToken").doesNotExist());   // aucun token émis
+                .andExpect(jsonPath("$.accessToken").doesNotExist()); // aucun token émis
+    }
+
+    @Test
+    void afterLogoutTheRefreshTokenNoLongerWorks() throws Exception {
+        Tokens tokens = login(activePublisherEmail());
+
+        logout(tokens.access(), tokens.refresh()).andExpect(status().isNoContent());
+
+        refresh(tokens.refresh()).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void logoutRequiresAnAccessToken() throws Exception {
+        Tokens tokens = login(activePublisherEmail());
+
+        anonymousMvc.perform(post("/api/auth/logout").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"refreshToken\":\"%s\"}".formatted(tokens.refresh())))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void aUserCannotLogOutSomeoneElse() throws Exception {
+        Tokens attacker = login(activePublisherEmail());
+        Tokens victim = login(activePublisherEmail());
+
+        logout(attacker.access(), victim.refresh()).andExpect(status().isNoContent()); // aucune info révélée
+
+        refresh(victim.refresh()).andExpect(status().isOk()); // la session de la victime continue
+    }
+
+    @Test
+    void loggingOutTwiceIsHarmless() throws Exception {
+        Tokens tokens = login(activePublisherEmail());
+
+        logout(tokens.access(), tokens.refresh()).andExpect(status().isNoContent());
+        logout(tokens.access(), tokens.refresh()).andExpect(status().isNoContent());
+    }
+
+        private ResultActions logoutAll(String accessToken) throws Exception {
+        return anonymousMvc.perform(post("/api/auth/logout-all").header("Authorization", "Bearer " + accessToken));
+    }
+
+    @Test
+    void logoutEverywhereEndsTheSessionsOfAllDevices() throws Exception {
+        String email = activePublisherEmail();
+        Tokens laptop = login(email);
+        Tokens phone = login(email);
+
+        logoutAll(laptop.access()).andExpect(status().isNoContent());
+
+        refresh(laptop.refresh()).andExpect(status().isUnauthorized());
+        refresh(phone.refresh()).andExpect(status().isUnauthorized());   // l'autre appareil aussi
+    }
+
+    @Test
+    void logoutEverywhereDoesNotTouchOtherProfiles() throws Exception {
+        Tokens me = login(activePublisherEmail());
+        Tokens someoneElse = login(activePublisherEmail());
+
+        logoutAll(me.access()).andExpect(status().isNoContent());
+
+        refresh(someoneElse.refresh()).andExpect(status().isOk());
+    }
+
+    @Test
+    void logoutEverywhereRequiresAnAccessToken() throws Exception {
+        anonymousMvc.perform(post("/api/auth/logout-all")).andExpect(status().isUnauthorized());
     }
 }
