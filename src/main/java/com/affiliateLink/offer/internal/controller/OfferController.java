@@ -2,6 +2,7 @@ package com.affiliateLink.offer.internal.controller;
 
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -42,8 +43,10 @@ public class OfferController {
             @Valid @RequestBody OfferUpdateRequest request) {
         return offerService.update(id, request);
     }
-    
-    @GetMapping 
+
+    //Lecture ouverte à tout profil connecté : advertiser, publisher ou admin.
+    @GetMapping
+    @PreAuthorize("isAuthenticated()")// isAuthenticated() = "have access token active kif ma kan roll dyale user
     public PageResponse<OfferSummaryResponse> search(
             @RequestParam(required = false) Niche niche,
             @RequestParam(required = false) Long advertiserId,
@@ -54,9 +57,9 @@ public class OfferController {
     }
 
     @GetMapping("/{id}")
+    @PreAuthorize("isAuthenticated()")// isAuthenticated() = "have access token active kif ma kan roll dyale user
     public OfferResponse getById(@PathVariable Long id) {
         return offerService.getById(id);
     }
 
-  
 }

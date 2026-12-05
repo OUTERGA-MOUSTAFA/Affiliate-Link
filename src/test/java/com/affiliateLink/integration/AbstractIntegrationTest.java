@@ -64,6 +64,8 @@ abstract class AbstractIntegrationTest {
                 new CurrentProfile(0L, Role.ADMIN), null, List.of(new SimpleGrantedAuthority("ROLE_ADMIN")));
     }
 
+    protected static final String PASSWORD = "Password123!";
+
     @BeforeEach
     void startFromAnEmptyDatabase() {
         jdbcTemplate.execute("""
@@ -86,6 +88,16 @@ abstract class AbstractIntegrationTest {
         return UUID.randomUUID() + "@example.com";
     }
 
+        
+
+    /** Connexion réelle (vrai login, vrai JWT) ; renvoie l'access token. */
+    protected String accessTokenOf(String email) throws Exception {
+        String json = anonymousMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"%s\",\"password\":\"%s\"}".formatted(email, PASSWORD)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        return JsonPath.read(json, "$.accessToken");
+    }
     // ---------- profile ----------
 
     protected ResultActions postAdvertiser(String email, String company) throws Exception {
