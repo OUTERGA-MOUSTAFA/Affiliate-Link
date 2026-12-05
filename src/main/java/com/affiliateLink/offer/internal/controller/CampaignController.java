@@ -3,6 +3,7 @@ package com.affiliateLink.offer.internal.controller;
 import java.util.List;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -33,20 +34,25 @@ public class CampaignController {
 
     @PostMapping("/offres/{offerId}/campaigns")
     @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasAnyRole('ADVERTISER', 'ADMIN')")
     public CampaignResponse create(@PathVariable Long offerId,
-            @Valid @RequestBody CampaignCreateRequest request) {
+            @Valid @RequestBody CampaignCreateRequest request) {// @Valid katsbe9 @PreAuthorize
+                //DispatcherServlet → lire JSON + @Valid → proxy de @PreAuthorize → mon méthode
         return campaignService.create(offerId, request);
     }
 
     @GetMapping("/campaigns")
+    @PreAuthorize("isAuthenticated()")
     public List<CampaignResponse> findAll(@RequestParam(required = false) CampaignStatus status) {
         return campaignService.findAll(status);
     }
 
     @PatchMapping("/campaigns/{id}/status")
     @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize("hasAnyRole('ADVERTISER', 'ADMIN')")
     public void updateStatus(@PathVariable Long id,
             @Valid @RequestBody CampaignStatusUpdateRequest request) {
+            ///DispatcherServlet → lire JSON + @Valid → proxy de @PreAuthorize → mon méthode
         campaignService.changeStatus(id, request.status());
     }
 }

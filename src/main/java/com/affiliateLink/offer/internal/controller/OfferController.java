@@ -35,6 +35,7 @@ public class OfferController {
     @PostMapping("")
     @ResponseStatus(HttpStatus.CREATED) // 201
     @PreAuthorize("hasAnyRole('ADVERTISER', 'ADMIN')")
+    //DispatcherServlet → lire JSON + @Valid → proxy de @PreAuthorize → mon méthode
     public OfferResponse create(@Valid @RequestBody OfferCreateRequest request) {
         return offerService.create(request);
     }
@@ -42,6 +43,7 @@ public class OfferController {
     @PutMapping("/{id}") // 200
     @PreAuthorize("hasAnyRole('ADVERTISER', 'ADMIN')")
     public OfferResponse update(@PathVariable Long id,
+        //DispatcherServlet → lire JSON + @Valid → proxy de @PreAuthorize → mon méthode
             @Valid @RequestBody OfferUpdateRequest request) {
         return offerService.update(id, request);
     }
