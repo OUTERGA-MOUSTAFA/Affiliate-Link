@@ -1,0 +1,80 @@
+package com.affiliateLink.integration;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.time.LocalDate;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+
+/** Un advertiser connecté lit et écrit les offres/campagnes, mais n'accède pas aux routes admin (403). */
+class AdvertiserAccessIT extends AbstractIntegrationTest {
+
+    private long advertiserId;
+    private long offerId;
+    private long campaignId;
+    private String token;
+
+    @BeforeEach
+    void anActiveAdvertiserWithAnOffer() throws Exception {
+        String email = uniqueEmail();
+        advertiserId = createAdvertiser(email, "Acme");
+        setProfileStatus(advertiserId, "ACTIVE");
+        token = accessTokenOf(email);
+        offerId = createOffer(advertiserId, "Pro VPN", "TECH");
+        campaignId = createCampaign(offerId, "Lancement");
+    }
+
+    private MockHttpServletRequestBuilder asAdvertiser(MockHttpServletRequestBuilder request) {
+        return request.header("Authorization", "Bearer " + token);
+    }
+
+    private String offerBody() {
+        return """
+                {"advertiserId":%d,"title":"Nouvelle offre","description":"d","landingUrl":"https://example.com","niche":"TECH","tags":[]}
+                """.formatted(advertiserId);
+    }
+
+    @Test
+    void anAdvertiserCanReadOffersAndCampaigns() throws Exception {
+        anonymousMvc.perform(asAdvertiser(get("/api/offres"))).andExpect(status().isOk());
+        anonymousMvc.perform(asAdvertiser(get("/api/campaigns"))).andExpect(status().isOk());
+    }
+
+    @Test
+    void anAdvertiserCanCreateAndUpdateAnOffer() throws Exception {
+        anonymousMvc.perform(asAdvertiser(post("/api/offres"))
+                        .contentType(MediaType.APPLICATION_JSON).content(offerBody()))
+                .andExpect(status().isCreated());
+        anonymousMvc.perform(asAdvertiser(put("/api/offres/{id}", offerId))
+                        .contentType(MediaType.APPLICATION_JSON).content(offerBody()))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void anAdvertiserCanManageCampaigns() throws Exception {
+        anonymousMvc.perform(asAdvertiser(post("/api/offres/{id}/campaigns", offerId))
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"name":"Été","startDate":"%s","endDate":"%s","budget":1000.00,"payoutModel":"CPC","payoutValue":0.50}
+                                """.formatted(LocalDate.now(), LocalDate.now().plusDays(30))))
+                .andExpect(status().isCreated());
+        anonymousMvc.perform(asAdvertiser(patch("/api/campaigns/{id}/status", campaignId))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"ACTIVE\"}"))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void anAdvertiserCannotUseAdminRoutes() throws Exception {
+        anonymousMvc.perform(asAdvertiser(patch("/api/admin/profiles/{id}/status", advertiserId))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"SUSPENDED\"}"))
+                .andExpect(status().isForbidden());
+        anonymousMvc.perform(asAdvertiser(get("/api/advertisers"))).andExpect(status().isForbidden());
+        anonymousMvc.perform(asAdvertiser(get("/api/publishers"))).andExpect(status().isForbidden());
+    }
+}
