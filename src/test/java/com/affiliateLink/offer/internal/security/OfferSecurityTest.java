@@ -44,6 +44,7 @@ class OfferSecurityTest {
 
     @Test
     void theOwnerOfACampaignIsTheOwnerOfItsOffer() {
+        when(campaignRepository.existsById(3L)).thenReturn(true);
         when(campaignRepository.existsByIdAndOfferAdvertiserId(3L, 7L)).thenReturn(true);
 
         assertThat(offerSecurity.isCampaignOwner(3L, ADVERTISER_7)).isTrue();
@@ -51,9 +52,18 @@ class OfferSecurityTest {
 
     @Test
     void anotherAdvertiserIsNotTheOwnerOfTheCampaign() {
+        when(campaignRepository.existsById(3L)).thenReturn(true);
         when(campaignRepository.existsByIdAndOfferAdvertiserId(3L, 7L)).thenReturn(false);
 
         assertThat(offerSecurity.isCampaignOwner(3L, ADVERTISER_7)).isFalse();
+    }
+
+    @Test
+    void anUnknownCampaignIsLetThroughSoThatTheServiceAnswers404() {
+        when(campaignRepository.existsById(3L)).thenReturn(false);
+
+        assertThat(offerSecurity.isCampaignOwner(3L, ADVERTISER_7)).isTrue();
+        verify(campaignRepository, never()).existsByIdAndOfferAdvertiserId(any(), any());
     }
 
     @Test
