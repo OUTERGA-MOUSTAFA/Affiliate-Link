@@ -141,4 +141,37 @@ class SecurityRulesIT extends AbstractIntegrationTest {
         assertThat(result.getRequest().getSession(false)).isNull(); // aucune session côté serveur
         assertThat(result.getResponse().getCookie("JSESSIONID")).isNull(); // aucun cookie envoyé au client
     }
+
+        // ---------- format des erreurs d'authentification (chaîne réelle, sans mock) ----------
+
+    @Test
+    void aWrongPasswordReturnsAProblemDetail401() throws Exception {
+        String email = uniqueEmail();
+        setProfileStatus(createAdvertiser(email, "Acme"), "ACTIVE");
+
+        anonymousMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"%s\",\"password\":\"mauvais-mot-de-passe\"}".formatted(email)))
+                .andExpect(problem(HttpStatus.UNAUTHORIZED))
+                .andExpect(detail("Authentification refusée"));
+    }
+
+    @Test
+    void anUnknownEmailGivesExactlyTheSameAnswerAsAWrongPassword() throws Exception {
+        // pas d'énumération des comptes : même statut, même corps
+        anonymousMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"inconnu@test.ma\",\"password\":\"%s\"}".formatted(PASSWORD)))
+                .andExpect(problem(HttpStatus.UNAUTHORIZED))
+                .andExpect(detail("Authentification refusée"));
+    }
+
+    @Test
+    void aPendingProfileCannotLogInAndGetsAProblemDetail403() throws Exception {
+        String email = uniqueEmail();
+        createAdvertiser(email, "Acme");                                   // reste PENDING
+
+        anonymousMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"%s\",\"password\":\"%s\"}".formatted(email, PASSWORD)))
+                .andExpect(problem(HttpStatus.FORBIDDEN))
+                .andExpect(detail("Profil non actif"));
+    }
 }

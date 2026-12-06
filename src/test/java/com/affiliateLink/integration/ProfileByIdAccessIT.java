@@ -5,6 +5,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static com.affiliateLink.ProblemDetailMatchers.detail;
+import static com.affiliateLink.ProblemDetailMatchers.problem;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.BeforeEach;
@@ -50,7 +53,8 @@ class ProfileByIdAccessIT extends AbstractIntegrationTest {
     @Test
     void anAdvertiserCannotReadAnotherAdvertiser() throws Exception {
         anonymousMvc.perform(get("/api/advertisers/{id}", otherAdvertiser).with(asAdvertiser(advertiser)))
-                .andExpect(status().isForbidden());
+                .andExpect(problem(HttpStatus.FORBIDDEN))
+                .andExpect(detail("Accès refusé"));
     }
 
     @Test

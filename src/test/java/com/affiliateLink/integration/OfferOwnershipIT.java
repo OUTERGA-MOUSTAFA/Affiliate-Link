@@ -5,11 +5,13 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-
+import static com.affiliateLink.ProblemDetailMatchers.detail;
+import static com.affiliateLink.ProblemDetailMatchers.problem;
 import java.time.LocalDate;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 
 /** Propriété : un advertiser ne modifie que ses offres et campagnes ; l'admin modère. */
@@ -41,7 +43,8 @@ class OfferOwnershipIT extends AbstractIntegrationTest {
     void anotherAdvertiserCannotUpdateTheOffer() throws Exception {
         anonymousMvc.perform(put("/api/offres/{id}", offerId).with(asAdvertiser(intruder))
                         .contentType(MediaType.APPLICATION_JSON).content(UPDATE))
-                .andExpect(status().isForbidden());
+                .andExpect(problem(HttpStatus.FORBIDDEN))
+                .andExpect(detail("Accès refusé"));
 
         assertThat(titleInDatabase()).isEqualTo("Pro VPN");
     }
