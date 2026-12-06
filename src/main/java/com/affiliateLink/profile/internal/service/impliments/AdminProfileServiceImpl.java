@@ -14,6 +14,8 @@ import com.affiliateLink.profile.internal.entity.ProfileStatus;
 import com.affiliateLink.profile.internal.repository.ProfileRepository;
 import com.affiliateLink.profile.internal.service.AdminProfileService;
 
+import com.affiliateLink.profile.internal.security.RefreshTokenService;
+
 @Service
 public class AdminProfileServiceImpl implements AdminProfileService{
 
@@ -21,10 +23,13 @@ public class AdminProfileServiceImpl implements AdminProfileService{
 
     private final ProfileRepository profileRepository;
     private final ApplicationEventPublisher eventPublisher;
+    private final RefreshTokenService refreshTokenService;
 
-    public AdminProfileServiceImpl(ProfileRepository profileRepository, ApplicationEventPublisher eventPublisher) {
+    public AdminProfileServiceImpl(ProfileRepository profileRepository, ApplicationEventPublisher eventPublisher,
+            RefreshTokenService refreshTokenService) {
         this.profileRepository = profileRepository;
         this.eventPublisher = eventPublisher;
+        this.refreshTokenService = refreshTokenService;
     }
 
     // Le listener de ProfileSuspended s’exécute après
@@ -50,12 +55,18 @@ public class AdminProfileServiceImpl implements AdminProfileService{
                     }
                     break;
                 case SUSPENDED:
-                    profile.suspend();
-                    eventPublisher.publishEvent(new ProfileSuspended(profile.getId()));// hada hewa lbo9 li kay gol l
+                    // profile.suspend();
+                    // eventPublisher.publishEvent(new ProfileSuspended(profile.getId()));// hada hewa lbo9 li kay gol l
                                                                                        // offer
                                                                                        // o campaigin rah had advertiser
                                                                                        // id
                                                                                        // t suspenda dire khdemtkem
+                    profile.suspend();
+                    // 1. couper toutes les sessions (sinon une réactivation les rendrait à nouveau valides)
+                    int revoked = refreshTokenService.revokeAll(profile.getId());
+                    log.info("Profile {} suspended: {} refresh token(s) revoked", id, revoked);
+                    // 2. prévenir les autres modules (offer met les campagnes en pause)
+                    eventPublisher.publishEvent(new ProfileSuspended(profile.getId()));
                     break;
                 case PENDING:
                     throw new InvalidStatusTransitionException("Impossible de repasser un profil au statut PENDING");
