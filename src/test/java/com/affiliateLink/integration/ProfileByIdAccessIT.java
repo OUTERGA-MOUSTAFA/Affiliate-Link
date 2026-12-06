@@ -76,4 +76,25 @@ class ProfileByIdAccessIT extends AbstractIntegrationTest {
     void anAnonymousVisitorCannotReadAProfile() throws Exception {
         anonymousMvc.perform(get("/api/advertisers/{id}", advertiser)).andExpect(status().isUnauthorized());
     }
+
+        @Test
+    void aPublisherCannotReadAnotherPublisher() throws Exception {
+        long otherPublisher = activePublisher();
+
+        anonymousMvc.perform(get("/api/publishers/{id}", otherPublisher).with(asPublisher(publisher)))
+                .andExpect(status().isForbidden());
+    }
+
+        @Test
+    void withARealTokenAnAdvertiserReadsHisProfileButNotAnothers() throws Exception {
+        String email = uniqueEmail();
+        long me = createAdvertiser(email, "Me");
+        setProfileStatus(me, "ACTIVE");
+        String token = accessTokenOf(email);
+
+        anonymousMvc.perform(get("/api/advertisers/{id}", me).header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk());
+        anonymousMvc.perform(get("/api/advertisers/{id}", otherAdvertiser).header("Authorization", "Bearer " + token))
+                .andExpect(status().isForbidden());
+    }
 }
