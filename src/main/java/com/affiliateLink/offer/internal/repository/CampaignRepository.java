@@ -16,6 +16,8 @@ public interface CampaignRepository extends JpaRepository<Campaign, Long> {
     // listener (offer.advertiserId)
     List<Campaign> findByOfferAdvertiserIdAndStatus(Long advertiserId, CampaignStatus status);
 
+     /** Propriété : la campagne existe ET son offre appartient à cet advertiser (c.offer.advertiserId). */
+    boolean existsByIdAndOfferAdvertiserId(Long id, Long advertiserId); 
     // Écrire une requête qui renvoie les campagnes d’un advertiser dans un statut
     // donné, triées par date de début.
 
