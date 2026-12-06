@@ -4,7 +4,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-
+import static com.affiliateLink.ProblemDetailMatchers.problem;
+import static com.affiliateLink.ProblemDetailMatchers.detail;
+import org.springframework.http.HttpStatus;
 import static org.assertj.core.api.Assertions.assertThat;
 import org.springframework.test.web.servlet.MvcResult;
 
@@ -21,13 +23,16 @@ class SecurityRulesIT extends AbstractIntegrationTest {
 
     private static final String PASSWORD = "Password123!";
 
-    /** Crée un profil actif puis se connecte réellement pour obtenir un access token. */
+    /**
+     * Crée un profil actif puis se connecte réellement pour obtenir un access
+     * token.
+     */
     private String accessTokenOf() throws Exception {
         String email = uniqueEmail();
         setProfileStatus(createPublisher(email), "ACTIVE");
 
         String json = anonymousMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"email\":\"%s\",\"password\":\"%s\"}".formatted(email, PASSWORD)))
+                .content("{\"email\":\"%s\",\"password\":\"%s\"}".formatted(email, PASSWORD)))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
         return JsonPath.read(json, "$.accessToken");
@@ -37,21 +42,32 @@ class SecurityRulesIT extends AbstractIntegrationTest {
 
     @Test
     void registrationIsOpenWithoutToken() throws Exception {
-        anonymousMvc.perform(post("/api/advertisers").contentType(MediaType.APPLICATION_JSON).content("""
-                {"email":"%s","password":"%s","nomEntreprise":"Acme","secteur":"Tech"}""".formatted(uniqueEmail(), PASSWORD)))
+        anonymousMvc
+                .perform(post("/api/advertisers").contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"email":"%s","password":"%s","nomEntreprise":"Acme","secteur":"Tech"}"""
+                                .formatted(uniqueEmail(), PASSWORD)))
                 .andExpect(status().isCreated());
-    }
-
-    @Test
-    void loginIsOpenWithoutToken() throws Exception {
-        accessTokenOf();   // échouerait si /api/auth/login exigeait un token
     }
 
     // ---------- 401 : identité inconnue ----------
 
     @Test
     void aProtectedRouteWithoutTokenReturns401() throws Exception {
-        anonymousMvc.perform(get("/api/offres")).andExpect(status().isUnauthorized());
+        anonymousMvc.perform(get("/api/offres"))
+                .andExpect(problem(HttpStatus.UNAUTHORIZED))
+                .andExpect(detail("Authentification refusée"));
+    }
+
+    @Test
+    void anInvalidTokenReturns401() throws Exception {
+        anonymousMvc.perform(get("/api/offres").header("Authorization", "Bearer pas-un-jwt"))
+                .andExpect(problem(HttpStatus.UNAUTHORIZED));
+    }
+
+    @Test
+    void loginIsOpenWithoutToken() throws Exception {
+        accessTokenOf(); // échouerait si /api/auth/login exigeait un token
     }
 
     @Test
@@ -61,15 +77,9 @@ class SecurityRulesIT extends AbstractIntegrationTest {
     }
 
     @Test
-    void anInvalidTokenReturns401() throws Exception {
-        anonymousMvc.perform(get("/api/offres").header("Authorization", "Bearer pas-un-jwt"))
-                .andExpect(status().isUnauthorized());
-    }
-
-    @Test
     void anAdminRouteWithoutTokenReturns401() throws Exception {
         anonymousMvc.perform(patch("/api/admin/profiles/{id}/status", 1)
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"SUSPENDED\"}"))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"SUSPENDED\"}"))
                 .andExpect(status().isUnauthorized());
     }
 
@@ -89,11 +99,11 @@ class SecurityRulesIT extends AbstractIntegrationTest {
         long victim = createAdvertiser(uniqueEmail(), "Acme");
 
         anonymousMvc.perform(patch("/api/admin/profiles/{id}/status", victim)
-                        .header("Authorization", "Bearer " + token)
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"ACTIVE\"}"))
+                .header("Authorization", "Bearer " + token)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"ACTIVE\"}"))
                 .andExpect(status().isForbidden());
-                
-                assertThat(count("SELECT COUNT(*) FROM profile_profiles WHERE status = 'PENDING' AND id = " + victim))
+
+        assertThat(count("SELECT COUNT(*) FROM profile_profiles WHERE status = 'PENDING' AND id = " + victim))
                 .isEqualTo(1);
     }
 
@@ -105,7 +115,7 @@ class SecurityRulesIT extends AbstractIntegrationTest {
                 .andExpect(status().isOk())
                 .andReturn();
 
-        assertThat(result.getRequest().getSession(false)).isNull();          // aucune session côté serveur
-        assertThat(result.getResponse().getCookie("JSESSIONID")).isNull();   // aucun cookie envoyé au client
+        assertThat(result.getRequest().getSession(false)).isNull(); // aucune session côté serveur
+        assertThat(result.getResponse().getCookie("JSESSIONID")).isNull(); // aucun cookie envoyé au client
     }
 }
