@@ -3,11 +3,17 @@ package com.affiliateLink.integration;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import org.springframework.http.MediaType;
+import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-/** GET /api/advertisers/{id} et /api/publishers/{id} : soi-même ou ADMIN (données personnelles). */
+/**
+ * GET /api/advertisers/{id} et /api/publishers/{id} : soi-même ou ADMIN
+ * (données personnelles).
+ */
 class ProfileByIdAccessIT extends AbstractIntegrationTest {
 
     private long advertiser;
@@ -26,15 +32,17 @@ class ProfileByIdAccessIT extends AbstractIntegrationTest {
     @Test
     void anAdvertiserReadsHisOwnProfile() throws Exception {
         anonymousMvc.perform(get("/api/advertisers/{id}", advertiser).with(asAdvertiser(advertiser)))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.id").value(advertiser));
+                .andExpect(jsonPath("$.id").value(advertiser))
+                .andExpect(jsonPath("$.password").doesNotExist())
+                .andExpect(status().isOk());
     }
 
     @Test
     void aPublisherReadsHisOwnProfile() throws Exception {
         anonymousMvc.perform(get("/api/publishers/{id}", publisher).with(asPublisher(publisher)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.id").value(publisher));
+                .andExpect(jsonPath("$.id").value(advertiser))
+                .andExpect(jsonPath("$.password").doesNotExist());
     }
 
     // ---------- quelqu'un d'autre : 403 ----------
@@ -77,7 +85,7 @@ class ProfileByIdAccessIT extends AbstractIntegrationTest {
         anonymousMvc.perform(get("/api/advertisers/{id}", advertiser)).andExpect(status().isUnauthorized());
     }
 
-        @Test
+    @Test
     void aPublisherCannotReadAnotherPublisher() throws Exception {
         long otherPublisher = activePublisher();
 
@@ -85,7 +93,7 @@ class ProfileByIdAccessIT extends AbstractIntegrationTest {
                 .andExpect(status().isForbidden());
     }
 
-        @Test
+    @Test
     void withARealTokenAnAdvertiserReadsHisProfileButNotAnothers() throws Exception {
         String email = uniqueEmail();
         long me = createAdvertiser(email, "Me");
@@ -96,5 +104,23 @@ class ProfileByIdAccessIT extends AbstractIntegrationTest {
                 .andExpect(status().isOk());
         anonymousMvc.perform(get("/api/advertisers/{id}", otherAdvertiser).header("Authorization", "Bearer " + token))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void roleAndStatusSentAtRegistrationAreIgnored() throws Exception {
+        String json = anonymousMvc.perform(post("/api/advertisers").contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"email":"%s","password":"%s","nomEntreprise":"Sneaky","secteur":"TECH",
+                         "status":"ACTIVE","role":"ADMIN"}
+                        """.formatted(uniqueEmail(), PASSWORD)))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+
+        long id = JsonPath.<Number>read(json, "$.id").longValue();
+        // toujours PENDING (pas de validation contournée) et toujours un advertiser
+        // (pas d'admin)
+        assertThat(count("SELECT COUNT(*) FROM profile_profiles WHERE status = 'PENDING' AND id = " + id)).isEqualTo(1);
+        assertThat(count("SELECT COUNT(*) FROM profile_advertisers WHERE id = " + id)).isEqualTo(1);
+        assertThat(count("SELECT COUNT(*) FROM profile_admins WHERE id = " + id)).isZero();
     }
 }
