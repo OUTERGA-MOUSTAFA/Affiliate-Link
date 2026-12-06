@@ -101,7 +101,8 @@ class SecurityRulesIT extends AbstractIntegrationTest {
         anonymousMvc.perform(patch("/api/admin/profiles/{id}/status", victim)
                 .header("Authorization", "Bearer " + token)
                 .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"ACTIVE\"}"))
-                .andExpect(status().isForbidden());
+                .andExpect(problem(HttpStatus.FORBIDDEN))
+                .andExpect(detail("Accès refusé"));
 
         assertThat(count("SELECT COUNT(*) FROM profile_profiles WHERE status = 'PENDING' AND id = " + victim))
                 .isEqualTo(1);
