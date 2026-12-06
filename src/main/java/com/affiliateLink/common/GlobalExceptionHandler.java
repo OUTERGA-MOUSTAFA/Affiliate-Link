@@ -64,7 +64,9 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                 headers, status, request);
     }
 
-    // ---- 401 : identifiants incorrects, refresh token invalide ----
+    // ======== Sécurité (aussi utilisé par les EntryPoint / AccessDeniedHandler des filtres) ========
+    // ---- 401 : non authentifié, identifiants incorrects, refresh token invalide
+
     @ExceptionHandler(AuthenticationException.class)
     ProblemDetail handleAuthentication(AuthenticationException ex) {
         log.warn("Authentication refused: {}", ex.getClass().getSimpleName()); // ni email, ni token
@@ -72,25 +74,27 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     }
 
     // ---- 403 : profil PENDING (DisabledException) ou SUSPENDED (LockedException)
-    // AccountStatusException kaytkelef binha security.core
+    // AccountStatusException hérite d'AuthenticationException : ce handler, plus
+    // précis, l'emporte (403, pas 401)
     @ExceptionHandler(AccountStatusException.class)
     ProblemDetail handleInactiveProfile(AccountStatusException ex) {
         log.warn("Login refused: profile not active");
         return problem(HttpStatus.FORBIDDEN, "Profil non actif");
     }
 
-    // ---- 500 : dernier filet ----
+    // ---- 403 : rôle ou propriété insuffisants (@PreAuthorize ou règle d'URL) ----
+    @ExceptionHandler(AccessDeniedException.class)
+    ProblemDetail handleAccessDenied(AccessDeniedException ex) {
+        return problem(HttpStatus.FORBIDDEN, "Accès refusé");
+    }
+
+    // ======== 500 : dernier filet, toujours en dernier ========
     @ExceptionHandler(Exception.class)
     ProblemDetail handleUnexpected(Exception ex) {
         log.error("Unexpected error", ex);
         return problem(HttpStatus.INTERNAL_SERVER_ERROR, "Internal server error");
     }
 
-    /** 403 levé par @PreAuthorize : sans ce handler, Exception.class le transforme en 500. */
-    @ExceptionHandler(AccessDeniedException.class)
-    ProblemDetail handleAccessDenied(AccessDeniedException ex) {
-        return problem(HttpStatus.FORBIDDEN, "Accès refusé");
-    }
     private static ProblemDetail problem(HttpStatus status, String detail) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detail);
         problem.setTitle(status.getReasonPhrase());
