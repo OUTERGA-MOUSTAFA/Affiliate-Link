@@ -46,18 +46,27 @@ class AdminProfileServiceImplTest {
     void suspendingRevokesTheRefreshTokensBeforePublishingTheEvent() {
         anAdvertiser(ProfileStatus.ACTIVE);
 
-        service.updateStatus(7L, ProfileStatus.SUSPENDED);
+        service.updateStatus(7L, ProfileStatus.SUSPENDED, 1L);
 
         InOrder order = inOrder(refreshTokenService, eventPublisher);
         order.verify(refreshTokenService).revokeAll(7L);
         order.verify(eventPublisher).publishEvent(new ProfileSuspended(7L));
     }
 
+        @Test
+    void anAdminCannotSuspendHimself() {
+        assertThatThrownBy(() -> service.updateStatus(1L, ProfileStatus.SUSPENDED, 1L))
+                .isInstanceOf(InvalidStatusTransitionException.class);
+
+        verify(profileRepository, never()).findById(any());
+        verify(refreshTokenService, never()).revokeAll(any());
+        verify(eventPublisher, never()).publishEvent(any());
+    }
     @Test
     void activatingRevokesNothing() {
         anAdvertiser(ProfileStatus.PENDING);
 
-        service.updateStatus(7L, ProfileStatus.ACTIVE);
+        service.updateStatus(7L, ProfileStatus.ACTIVE, 1L);
 
         verify(refreshTokenService, never()).revokeAll(any());
     }
@@ -66,7 +75,7 @@ class AdminProfileServiceImplTest {
     void aRefusedSuspensionRevokesNothingAndPublishesNothing() {
         anAdvertiser(ProfileStatus.PENDING);            // PENDING -> SUSPENDED interdit
 
-        assertThatThrownBy(() -> service.updateStatus(7L, ProfileStatus.SUSPENDED))
+        assertThatThrownBy(() -> service.updateStatus(7L, ProfileStatus.SUSPENDED, 1L))
                 .isInstanceOf(InvalidStatusTransitionException.class);
 
         verify(refreshTokenService, never()).revokeAll(any());

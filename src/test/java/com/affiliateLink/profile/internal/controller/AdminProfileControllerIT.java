@@ -21,6 +21,13 @@ import com.affiliateLink.common.ResourceNotFoundException;
 import com.affiliateLink.profile.internal.entity.ProfileStatus;
 import com.affiliateLink.profile.internal.service.AdminProfileService;
 
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
+
+import java.util.List;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import com.affiliateLink.profile.CurrentProfile;
+import com.affiliateLink.profile.Role;
+
 @WebMvcTest(AdminProfileController.class)
 @AutoConfigureMockMvc(addFilters = false)   // tests du contrôleur seul : la sécurité est testée à part
 class AdminProfileControllerIT {
@@ -28,21 +35,24 @@ class AdminProfileControllerIT {
     @Autowired MockMvc mockMvc;
     @MockitoBean AdminProfileService adminProfileService;
 
+     /** Admin connecté (id 1) : le contrôleur lit son id via @AuthenticationPrincipal. */
+    private static final UsernamePasswordAuthenticationToken ADMIN = UsernamePasswordAuthenticationToken
+            .authenticated(new CurrentProfile(1L, Role.ADMIN), null, List.of());
     @Test
     void changingTheStatusReturns204AndCallsTheService() throws Exception {
-        mockMvc.perform(patch("/api/admin/profiles/3/status")
+        mockMvc.perform(patch("/api/admin/profiles/3/status").with(authentication(ADMIN))
                 .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"SUSPENDED\"}"))
                 .andExpect(status().isNoContent());
 
-        verify(adminProfileService).updateStatus(3L, ProfileStatus.SUSPENDED);
+        verify(adminProfileService).updateStatus(3L, ProfileStatus.SUSPENDED, 1L);
     }
 
     @Test
     void anUnknownProfileReturns404() throws Exception {
         doThrow(new ResourceNotFoundException("Profil introuvable avec l'id : 99"))
-                .when(adminProfileService).updateStatus(99L, ProfileStatus.ACTIVE);
+                .when(adminProfileService).updateStatus(99L, ProfileStatus.ACTIVE, 1L);
 
-        mockMvc.perform(patch("/api/admin/profiles/99/status")
+        mockMvc.perform(patch("/api/admin/profiles/99/status").with(authentication(ADMIN))
                 .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"ACTIVE\"}"))
                 .andExpect(problem(HttpStatus.NOT_FOUND));
     }
@@ -50,16 +60,16 @@ class AdminProfileControllerIT {
     @Test
     void aForbiddenTransitionReturns409() throws Exception {
         doThrow(new InvalidStatusTransitionException("Impossible de passer de ACTIVE à ACTIVE"))
-                .when(adminProfileService).updateStatus(3L, ProfileStatus.ACTIVE);
+                .when(adminProfileService).updateStatus(3L, ProfileStatus.ACTIVE, 1L);
 
-        mockMvc.perform(patch("/api/admin/profiles/3/status")
+        mockMvc.perform(patch("/api/admin/profiles/3/status").with(authentication(ADMIN))
                 .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"ACTIVE\"}"))
                 .andExpect(problem(HttpStatus.CONFLICT));
     }
 
     @Test
     void anUnknownStatusValueReturns400() throws Exception {
-        mockMvc.perform(patch("/api/admin/profiles/3/status")
+        mockMvc.perform(patch("/api/admin/profiles/3/status").with(authentication(ADMIN))
                 .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"XYZ\"}"))
                 .andExpect(problem(HttpStatus.BAD_REQUEST));
 
@@ -68,7 +78,7 @@ class AdminProfileControllerIT {
 
     @Test
     void aMissingStatusReturns400() throws Exception {
-        mockMvc.perform(patch("/api/admin/profiles/3/status")
+        mockMvc.perform(patch("/api/admin/profiles/3/status").with(authentication(ADMIN))
                 .contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(problem(HttpStatus.BAD_REQUEST));
 

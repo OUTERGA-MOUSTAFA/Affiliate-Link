@@ -37,7 +37,13 @@ public class AdminProfileServiceImpl implements AdminProfileService{
     // dans sa propre transaction.
     @Override
     @Transactional // save event f event_publication
-    public void updateStatus(Long id, ProfileStatus targetStatus) {
+    public void updateStatus(Long id, ProfileStatus targetStatus, Long actorId) {
+        // Un admin ne se suspend pas lui-même : risque de plateforme sans administrateur
+        if (targetStatus == ProfileStatus.SUSPENDED && id.equals(actorId)) {
+            log.warn("Auto-suspension refused for profile {}", id);
+            throw new InvalidStatusTransitionException("Un administrateur ne peut pas suspendre son propre compte");
+        }
+
         Profile profile = profileRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Profil introuvable avec l'id : " + id));
 
