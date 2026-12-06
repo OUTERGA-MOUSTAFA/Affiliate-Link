@@ -34,7 +34,7 @@ public class CampaignController {
 
     @PostMapping("/offres/{offerId}/campaigns")
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("hasRole('ADVERTISER')")// hasRole one li 3ende le droit
+    @PreAuthorize("hasRole('ADVERTISER') and @offerSecurity.isOfferOwner(#offerId, principal)")
     public CampaignResponse create(@PathVariable Long offerId,
             @Valid @RequestBody CampaignCreateRequest request) {// @Valid katsbe9 @PreAuthorize
                 //DispatcherServlet → lire JSON + @Valid → proxy de @PreAuthorize → mon méthode
@@ -48,8 +48,8 @@ public class CampaignController {
     }
 
     @PatchMapping("/campaigns/{id}/status")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    @PreAuthorize("hasAnyRole('ADVERTISER', 'ADMIN')")// hasAnyRole kat3ni 1 men bezaf roles
+     @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize("hasRole('ADMIN') or @offerSecurity.isCampaignOwner(#id, principal)")// hasAnyRole kat3ni 1 men bezaf roles
     public void updateStatus(@PathVariable Long id,
             @Valid @RequestBody CampaignStatusUpdateRequest request) {
             ///DispatcherServlet → lire JSON + @Valid → proxy de @PreAuthorize → mon méthode

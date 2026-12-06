@@ -65,9 +65,11 @@ class CampaignJourneyIT extends AbstractIntegrationTest {
         }
 
         @Test
-        void aCampaignForAnUnknownOfferReturns404() throws Exception {
+        void aCampaignForAnUnknownOfferIsRefusedWithoutRevealingThatItDoesNotExist() throws Exception {
+                // 403 et non 404 : on ne révèle pas si un id d'offre existe (OWASP,
+                // énumération)
                 postCampaign(999_999L, "Winter", LocalDate.now(), LocalDate.now().plusDays(30), "CPC", "0.50")
-                                .andExpect(status().isNotFound());
+                                .andExpect(status().isForbidden());
         }
 
         @Test
