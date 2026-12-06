@@ -106,12 +106,19 @@ public class CampaignServiceImpl implements CampaignService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<CampaignResponse> findAll(CampaignStatus status) {
-        List<Campaign> campaigns = (status == null)
-                ? campaignRepository.findAll()
-                : campaignRepository.findByStatus(status);
+    public List<CampaignResponse> findAll(CampaignStatus status, Long advertiserId) {
+        List<Campaign> campaigns;
+        if (advertiserId == null) {
+            campaigns = (status == null)
+                    ? campaignRepository.findAll()
+                    : campaignRepository.findByStatus(status);
+        } else {
+            campaigns = (status == null)
+                    ? campaignRepository.findByOfferAdvertiserId(advertiserId)
+                    : campaignRepository.findByOfferAdvertiserIdAndStatus(advertiserId, status);
+        }
 
-        log.debug("Campaign list requested: status={}", status);
+        log.debug("Campaign list requested: status={}, advertiserId={}", status, advertiserId);
 
         return campaigns.stream()
                 .map(campaignMapper::toResponse)

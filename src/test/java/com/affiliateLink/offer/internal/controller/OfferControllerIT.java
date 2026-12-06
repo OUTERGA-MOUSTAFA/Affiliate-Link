@@ -83,10 +83,6 @@ class OfferControllerIT {
         private static final UsernamePasswordAuthenticationToken ADVERTISER = UsernamePasswordAuthenticationToken
                         .authenticated(new CurrentProfile(1L, Role.ADVERTISER), null, List.of());
 
-        /**
-         * Filtres désactivés : on place nous-mêmes l'advertiser dans le contexte de
-         * sécurité.
-         */
         @BeforeEach
         void loggedInAsAdvertiser() {
                 SecurityContextHolder.getContext().setAuthentication(ADVERTISER);

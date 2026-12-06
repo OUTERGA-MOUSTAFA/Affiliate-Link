@@ -86,6 +86,12 @@ abstract class AbstractIntegrationTest {
                 List.of(new SimpleGrantedAuthority("ROLE_ADVERTISER"))));
     }
 
+    protected static RequestPostProcessor asPublisher(long publisherId) {
+        return authentication(UsernamePasswordAuthenticationToken.authenticated(
+                new CurrentProfile(publisherId, Role.PUBLISHER), null,
+                List.of(new SimpleGrantedAuthority("ROLE_PUBLISHER"))));
+    }
+
     /**
      * Propriétaire de l'offre, ou 0 si elle n'existe pas (le test attend alors un
      * 404 du service).
@@ -105,22 +111,26 @@ abstract class AbstractIntegrationTest {
 
     @BeforeEach
     void startFromAnEmptyDatabase() {
-        // Les listeners @Async d'un test précédent (ProfileSuspended) peuvent encore écrire :
-        // on attend qu'ils aient fini, sinon TRUNCATE et le listener se bloquent (deadlock).
-        await().atMost(Duration.ofSeconds(10)).until(() ->
-                count("SELECT COUNT(*) FROM event_publication WHERE completion_date IS NULL") == 0);
+        // Les listeners @Async d'un test précédent (ProfileSuspended) peuvent encore
+        // écrire :
+        // on attend qu'ils aient fini, sinon TRUNCATE et le listener se bloquent
+        // (deadlock).
+        await().atMost(Duration.ofSeconds(10))
+                .until(() -> count("SELECT COUNT(*) FROM event_publication WHERE completion_date IS NULL") == 0);
 
-        jdbcTemplate.execute("""
-                TRUNCATE TABLE offer_offer_tags, offer_campaigns, offer_offers, offer_tags,
-                                        profile_refresh_tokens,
-                                        profile_admins, profile_publishers, profile_advertisers, profile_profiles, event_publication
-                         RESTART IDENTITY CASCADE""");
+        jdbcTemplate.execute(
+                """
+                        TRUNCATE TABLE offer_offer_tags, offer_campaigns, offer_offers, offer_tags,
+                                                profile_refresh_tokens,
+                                                profile_admins, profile_publishers, profile_advertisers, profile_profiles, event_publication
+                                 RESTART IDENTITY CASCADE""");
     }
 
     @Autowired
     private ProfileRepository profileRepository;
     @Autowired
     private PasswordEncoder passwordEncoder;
+
     /** Admin ACTIVE en base (pas d'endpoint d'inscription pour les admins). */
     protected long activeAdmin(String email) {
         Admin admin = new Admin(email, passwordEncoder.encode(PASSWORD));
@@ -200,7 +210,7 @@ abstract class AbstractIntegrationTest {
 
     protected ResultActions postOffer(long advertiserId, String title, String niche, String... tags) throws Exception {
         String tagsJson = Arrays.stream(tags).map(tag -> "\"" + tag + "\"").collect(Collectors.joining(",", "[", "]"));
-                return anonymousMvc.perform(post("/api/offres").with(asAdvertiser(advertiserId))
+        return anonymousMvc.perform(post("/api/offres").with(asAdvertiser(advertiserId))
                 .contentType(MediaType.APPLICATION_JSON).content("""
                         {"title":"%s","description":"d","landingUrl":"https://example.com","niche":"%s","tags":%s}
                         """.formatted(title, niche, tagsJson)));
