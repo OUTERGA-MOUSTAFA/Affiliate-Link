@@ -40,11 +40,11 @@ class ProfileByIdAccessIT extends AbstractIntegrationTest {
                 .andExpect(status().isOk());
     }
 
-    @Test
+      @Test
     void aPublisherReadsHisOwnProfile() throws Exception {
         anonymousMvc.perform(get("/api/publishers/{id}", publisher).with(asPublisher(publisher)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.id").value(advertiser))
+                .andExpect(jsonPath("$.id").value(publisher))
                 .andExpect(jsonPath("$.password").doesNotExist());
     }
 
