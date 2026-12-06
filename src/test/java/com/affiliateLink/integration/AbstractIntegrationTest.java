@@ -200,12 +200,10 @@ abstract class AbstractIntegrationTest {
 
     protected ResultActions postOffer(long advertiserId, String title, String niche, String... tags) throws Exception {
         String tagsJson = Arrays.stream(tags).map(tag -> "\"" + tag + "\"").collect(Collectors.joining(",", "[", "]"));
-        return anonymousMvc.perform(post("/api/offres").with(asAdvertiser(advertiserId))
-                .contentType(MediaType.APPLICATION_JSON).content(
-                        """
-                                    {"advertiserId":%d,"title":"%s","description":"d","landingUrl":"https://example.com","niche":"%s","tags":%s}
-                                """
-                                .formatted(advertiserId, title, niche, tagsJson)));
+                return anonymousMvc.perform(post("/api/offres").with(asAdvertiser(advertiserId))
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"title":"%s","description":"d","landingUrl":"https://example.com","niche":"%s","tags":%s}
+                        """.formatted(title, niche, tagsJson)));
     }
 
     protected long createOffer(long advertiserId, String title, String niche, String... tags) throws Exception {

@@ -10,7 +10,6 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 public record OfferCreateRequest(
-        @NotNull Long advertiserId,
         @NotBlank @Size(max = 100) String title,
         @Size(max = 2000) String description,
         @NotBlank @Size(max = 500) @Pattern(regexp = "^https?://.+", message = "must be a valid http(s) URL") String landingUrl,

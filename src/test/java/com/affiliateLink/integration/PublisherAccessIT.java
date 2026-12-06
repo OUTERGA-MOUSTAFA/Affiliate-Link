@@ -42,7 +42,7 @@ class PublisherAccessIT extends AbstractIntegrationTest {
     // Bodies VALIDES : sinon @Valid renvoie 400 avant que @PreAuthorize ne réponde 403
     private String offerBody() {
         return """
-                {"advertiserId":%d,"title":"Hack","description":"d","landingUrl":"https://example.com","niche":"TECH","tags":[]}
+                {"title":"Hack","description":"d","landingUrl":"https://example.com","niche":"TECH","tags":[]}
                 """.formatted(advertiserId);
     }
 

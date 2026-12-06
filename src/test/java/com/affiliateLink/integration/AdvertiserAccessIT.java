@@ -7,7 +7,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-
+import com.jayway.jsonpath.JsonPath;
 import java.time.LocalDate;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -40,7 +40,7 @@ class AdvertiserAccessIT extends AbstractIntegrationTest {
 
     private String offerBody() {
         return """
-                {"advertiserId":%d,"title":"Nouvelle offre","description":"d","landingUrl":"https://example.com","niche":"TECH","tags":[]}
+                {title":"Nouvelle offre","description":"d","landingUrl":"https://example.com","niche":"TECH","tags":[]}
                 """.formatted(advertiserId);
     }
 
@@ -113,5 +113,21 @@ class AdvertiserAccessIT extends AbstractIntegrationTest {
         mockMvc.perform(patch("/api/campaigns/{id}/status", campaignId)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"ACTIVE\"}"))
                 .andExpect(status().isNoContent());
+    }
+
+        @Test
+    void anAdvertiserIdSentInTheBodyIsIgnoredTheOfferBelongsToTheTokenOwner() throws Exception {
+        long victim = activeAdvertiser("Victim");
+
+        String json = anonymousMvc.perform(asAdvertiser(post("/api/offres"))
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"advertiserId":%d,"title":"Usurpation","description":"d",
+                                 "landingUrl":"https://example.com","niche":"TECH","tags":[]}
+                                """.formatted(victim)))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(JsonPath.<Integer>read(json, "$.advertiserId").longValue()).isEqualTo(advertiserId);
+        assertThat(count("SELECT COUNT(*) FROM offer_offers WHERE advertiser_id = " + victim)).isZero();
     }
 }

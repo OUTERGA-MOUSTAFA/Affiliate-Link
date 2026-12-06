@@ -58,8 +58,8 @@ import com.affiliateLink.offer.internal.service.OfferService;
 class OfferControllerIT {
 
     private static final String VALID_CREATE = """
-            {"advertiserId":1,"title":"Pro VPN","description":"Fast VPN","landingUrl":"https://vpn.example.com",
-             "niche":"TECH","tags":["VPN","security"]}""";
+        {"title":"Pro VPN","description":"Fast VPN","landingUrl":"https://vpn.example.com",
+         "niche":"TECH","tags":["VPN","security"]}""";
 
     private static final String VALID_UPDATE = """
             {"title":"Pro VPN 2","description":"New","landingUrl":"https://vpn.example.com",
@@ -77,7 +77,7 @@ class OfferControllerIT {
 
     @Test
     void createReturns201WithTheCreatedOffer() throws Exception {
-        when(offerService.create(any(OfferCreateRequest.class))).thenReturn(offerResponse(List.of()));
+        when(offerService.create(any(OfferCreateRequest.class), eq(1L))).thenReturn(offerResponse(List.of()));
 
         mockMvc.perform(post("/api/offres").contentType(MediaType.APPLICATION_JSON).content(VALID_CREATE))
                 .andExpect(status().isCreated())
@@ -92,7 +92,6 @@ class OfferControllerIT {
                 Arguments.of("landing url without http", VALID_CREATE.replace("https://vpn.example.com", "vpn.example.com")),
                 Arguments.of("lowercase niche", VALID_CREATE.replace("\"TECH\"", "\"tech\"")),
                 Arguments.of("unknown niche", VALID_CREATE.replace("\"TECH\"", "\"CRYPTO\"")),
-                Arguments.of("missing advertiserId", VALID_CREATE.replace("\"advertiserId\":1,", "")),
                 Arguments.of("blank tag", VALID_CREATE.replace("\"security\"", "\" \"")));
     }
 
@@ -107,7 +106,7 @@ class OfferControllerIT {
 
     @Test
     void createForAnUnknownAdvertiserReturns404() throws Exception {
-        when(offerService.create(any(OfferCreateRequest.class)))
+        when(offerService.create(any(OfferCreateRequest.class), eq(1L)))
                 .thenThrow(new ResourceNotFoundException("Advertiser not found: 1"));
 
         mockMvc.perform(post("/api/offres").contentType(MediaType.APPLICATION_JSON).content(VALID_CREATE))
@@ -117,8 +116,7 @@ class OfferControllerIT {
 
     @Test
     void createForAnInactiveAdvertiserReturns409() throws Exception {
-        when(offerService.create(any(OfferCreateRequest.class)))
-                .thenThrow(new ConflictException("Advertiser is not active"));
+        when(offerService.create(any(OfferCreateRequest.class), eq(1L))).thenThrow(new ConflictException("Advertiser is not active"));
 
         mockMvc.perform(post("/api/offres").contentType(MediaType.APPLICATION_JSON).content(VALID_CREATE))
                 .andExpect(problem(HttpStatus.CONFLICT))

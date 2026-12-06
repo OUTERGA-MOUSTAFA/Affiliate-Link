@@ -54,9 +54,8 @@ public class OfferServiceImpl implements OfferService{
 
     @Override 
     @Transactional
-    public OfferResponse create(OfferCreateRequest request) {
-        Long advertiserId = request.advertiserId();
-
+    public OfferResponse create(OfferCreateRequest request, Long advertiserId) {
+        // advertiserId = id du profil connecté (token), plus jamais lu dans la requête
         // wash kayn be3da
         profileApi.getAdvertiser(advertiserId)
                 .orElseThrow(() -> new ResourceNotFoundException("Advertiser not found: " + advertiserId));
@@ -68,7 +67,7 @@ public class OfferServiceImpl implements OfferService{
         }
 
         // 3) التحويل + الـ tags (كيحتاجو database، ماشي MapStruct)
-        Offer offer = offerMapper.toEntity(request);
+        Offer offer = offerMapper.toEntity(request, advertiserId);
         offer.replaceTags(resolveTags(request.tags()));
 
         Offer saved = offerRepository.save(offer);

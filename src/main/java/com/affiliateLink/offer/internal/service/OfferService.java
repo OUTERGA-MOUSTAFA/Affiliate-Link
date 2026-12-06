@@ -11,7 +11,7 @@ import org.springframework.data.domain.Pageable;
 
 public interface OfferService {
 
-    OfferResponse create(OfferCreateRequest request);
+    OfferResponse create(OfferCreateRequest request, Long advertiserId);
 
     OfferResponse update(Long offerId, OfferUpdateRequest request);
 

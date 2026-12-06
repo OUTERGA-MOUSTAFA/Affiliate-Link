@@ -3,6 +3,7 @@ package com.affiliateLink.offer.internal.controller;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -20,6 +21,7 @@ import com.affiliateLink.offer.internal.dto.OfferUpdateRequest;
 import com.affiliateLink.offer.internal.dto.PageResponse;
 import com.affiliateLink.common.Niche;
 import com.affiliateLink.offer.internal.service.OfferService;
+import com.affiliateLink.profile.CurrentProfile;
 
 import jakarta.validation.Valid;
 
@@ -36,8 +38,9 @@ public class OfferController {
     @ResponseStatus(HttpStatus.CREATED) // 201
     @PreAuthorize("hasRole('ADVERTISER')")
     //DispatcherServlet → lire JSON + @Valid → proxy de @PreAuthorize → mon méthode
-    public OfferResponse create(@Valid @RequestBody OfferCreateRequest request) {
-        return offerService.create(request);
+    public OfferResponse create(@Valid @RequestBody OfferCreateRequest request,
+            @AuthenticationPrincipal CurrentProfile current) {
+        return offerService.create(request, current.id());
     }
 
     @PutMapping("/{id}") // 200
