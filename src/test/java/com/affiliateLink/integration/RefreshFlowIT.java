@@ -172,4 +172,18 @@ class RefreshFlowIT extends AbstractIntegrationTest {
     void logoutEverywhereRequiresAnAccessToken() throws Exception {
         anonymousMvc.perform(post("/api/auth/logout-all")).andExpect(status().isUnauthorized());
     }
+
+        @Test
+    void suspendingAProfileRevokesAllItsRefreshTokensInDatabase() throws Exception {
+        String email = uniqueEmail();
+        long id = createAdvertiser(email, "Acme");
+        setProfileStatus(id, "ACTIVE");
+        accessTokenOf(email);                 // 1er appareil
+        accessTokenOf(email);                 // 2e appareil
+
+        setProfileStatus(id, "SUSPENDED");
+
+        assertThat(count("SELECT COUNT(*) FROM profile_refresh_tokens WHERE revoked = false AND profile_id = " + id))
+                .isZero();
+    }
 }

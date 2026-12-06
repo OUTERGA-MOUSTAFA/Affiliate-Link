@@ -12,10 +12,12 @@ import org.mapstruct.Mapping;
 @Mapper(componentModel = "spring", uses = CampaignMapper.class)
 public interface OfferMapper {
 
+    // advertiserId vient du token (jamais du body) ; tags et campaigns sont remplis
+    // par le service
     // tags و campaigns كيتعمرو فـ الـ service (كيحتاجو database)
     @Mapping(target = "tags", ignore = true)
     @Mapping(target = "campaigns", ignore = true)
-    Offer toEntity(OfferCreateRequest request);
+    Offer toEntity(OfferCreateRequest request, Long advertiserId);
 
     OfferResponse toResponse(Offer offer);
 

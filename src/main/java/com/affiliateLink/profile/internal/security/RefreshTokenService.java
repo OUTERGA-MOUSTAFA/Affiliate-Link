@@ -14,7 +14,6 @@ import org.springframework.stereotype.Service;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import java.security.SecureRandom;
 import org.springframework.transaction.annotation.Transactional;
 import com.affiliateLink.profile.internal.entity.Profile;
 import com.affiliateLink.profile.internal.entity.ProfileStatus;
@@ -23,7 +22,7 @@ import com.affiliateLink.profile.internal.repository.ProfileRepository;
 import com.affiliateLink.profile.internal.repository.RefreshTokenRepository;
 
 @Service
-class RefreshTokenService {
+public class RefreshTokenService {
 
     private static final SecureRandom RANDOM = new SecureRandom();// générateur dyale numbers cryptographique
 
@@ -165,7 +164,7 @@ class RefreshTokenService {
      * nombre révoqué.
      */
     @Transactional
-    int revokeAll(Long profileId) {// logout men toutes  les appareil
+    public int revokeAll(Long profileId) {// logout men toutes  les appareil
         return refreshTokenRepository.revokeAllByProfileId(profileId);
     }
 

@@ -15,8 +15,8 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import com.affiliateLink.common.Niche;
 import com.affiliateLink.offer.internal.dto.OfferUpdateRequest;
+import com.affiliateLink.common.Niche;
 import com.affiliateLink.offer.internal.entity.Offer;
 import com.affiliateLink.offer.internal.mapper.OfferMapper;
 import com.affiliateLink.offer.internal.repository.OfferRepository;

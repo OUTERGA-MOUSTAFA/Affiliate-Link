@@ -18,13 +18,14 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 
 import com.affiliateLink.common.DuplicateEmailException;
-import com.affiliateLink.common.Niche;
 import com.affiliateLink.common.ResourceNotFoundException;
+import com.affiliateLink.common.Niche;
 import com.affiliateLink.profile.internal.dto.PublisherCreateRequest;
 import com.affiliateLink.profile.internal.entity.Publisher;
 import com.affiliateLink.profile.internal.service.PublisherService;
@@ -116,6 +117,7 @@ class PublisherControllerIT {
     }
 
     @Test
+    @WithMockUser(roles = "ADMIN")  // GET des listes protégé par @PreAuthorize (ADMIN)
     void findAllReturns200WithTheList() throws Exception {
         when(publisherService.findAll()).thenReturn(List.of(publisher()));
 

@@ -16,13 +16,13 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.affiliateLink.common.Niche;
 import com.affiliateLink.common.ResourceNotFoundException;
 import com.affiliateLink.offer.internal.dto.OfferCreateRequest;
 import com.affiliateLink.offer.internal.dto.OfferResponse;
 import com.affiliateLink.offer.internal.dto.OfferSummaryResponse;
 import com.affiliateLink.offer.internal.dto.OfferUpdateRequest;
 import com.affiliateLink.offer.internal.dto.PageResponse;
+import com.affiliateLink.common.Niche;
 import com.affiliateLink.offer.internal.entity.Offer;
 import com.affiliateLink.offer.internal.entity.Tag;
 import com.affiliateLink.offer.internal.mapper.OfferMapper;
@@ -45,7 +45,7 @@ public class OfferServiceImpl implements OfferService{
     private final ProfileApi profileApi;
 
     public OfferServiceImpl(OfferRepository offerRepository, TagRepository tagRepository,
-            OfferMapper offerMapper, ProfileApi profileApi) {
+        OfferMapper offerMapper, ProfileApi profileApi) {
         this.offerRepository = offerRepository;
         this.tagRepository = tagRepository;
         this.offerMapper = offerMapper;
@@ -54,9 +54,8 @@ public class OfferServiceImpl implements OfferService{
 
     @Override 
     @Transactional
-    public OfferResponse create(OfferCreateRequest request) {
-        Long advertiserId = request.advertiserId();
-
+    public OfferResponse create(OfferCreateRequest request, Long advertiserId) {
+        // advertiserId = id du profil connecté (token), plus jamais lu dans la requête
         // wash kayn be3da
         profileApi.getAdvertiser(advertiserId)
                 .orElseThrow(() -> new ResourceNotFoundException("Advertiser not found: " + advertiserId));
@@ -68,7 +67,7 @@ public class OfferServiceImpl implements OfferService{
         }
 
         // 3) التحويل + الـ tags (كيحتاجو database، ماشي MapStruct)
-        Offer offer = offerMapper.toEntity(request);
+        Offer offer = offerMapper.toEntity(request, advertiserId);
         offer.replaceTags(resolveTags(request.tags()));
 
         Offer saved = offerRepository.save(offer);

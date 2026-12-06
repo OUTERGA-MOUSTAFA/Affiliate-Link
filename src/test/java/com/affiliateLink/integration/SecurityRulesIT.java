@@ -22,7 +22,7 @@ class SecurityRulesIT extends AbstractIntegrationTest {
     private static final String PASSWORD = "Password123!";
 
     /** Crée un profil actif puis se connecte réellement pour obtenir un access token. */
-    private String accessTokenOfActivePublisher() throws Exception {
+    private String accessTokenOf() throws Exception {
         String email = uniqueEmail();
         setProfileStatus(createPublisher(email), "ACTIVE");
 
@@ -44,7 +44,7 @@ class SecurityRulesIT extends AbstractIntegrationTest {
 
     @Test
     void loginIsOpenWithoutToken() throws Exception {
-        accessTokenOfActivePublisher();   // échouerait si /api/auth/login exigeait un token
+        accessTokenOf();   // échouerait si /api/auth/login exigeait un token
     }
 
     // ---------- 401 : identité inconnue ----------
@@ -77,7 +77,7 @@ class SecurityRulesIT extends AbstractIntegrationTest {
 
     @Test
     void aValidTokenOpensProtectedRoutes() throws Exception {
-        String token = accessTokenOfActivePublisher();
+        String token = accessTokenOf();
 
         anonymousMvc.perform(get("/api/offres").header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk());
@@ -85,18 +85,21 @@ class SecurityRulesIT extends AbstractIntegrationTest {
 
     @Test
     void aPublisherCannotSuspendAnAccount() throws Exception {
-        String token = accessTokenOfActivePublisher();
+        String token = accessTokenOf();
         long victim = createAdvertiser(uniqueEmail(), "Acme");
 
         anonymousMvc.perform(patch("/api/admin/profiles/{id}/status", victim)
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"ACTIVE\"}"))
                 .andExpect(status().isForbidden());
+                
+                assertThat(count("SELECT COUNT(*) FROM profile_profiles WHERE status = 'PENDING' AND id = " + victim))
+                .isEqualTo(1);
     }
 
     @Test
     void noHttpSessionIsCreated() throws Exception {
-        String token = accessTokenOfActivePublisher();
+        String token = accessTokenOf();
 
         MvcResult result = anonymousMvc.perform(get("/api/offres").header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())

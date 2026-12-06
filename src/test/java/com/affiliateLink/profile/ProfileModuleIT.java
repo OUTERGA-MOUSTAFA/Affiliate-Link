@@ -12,8 +12,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.affiliateLink.PostgresTestConfiguration;
 import com.affiliateLink.common.InvalidStatusTransitionException;
-import com.affiliateLink.common.Niche;
 import com.affiliateLink.common.ResourceNotFoundException;
+import com.affiliateLink.common.Niche;
 import com.affiliateLink.profile.internal.entity.Advertiser;
 import com.affiliateLink.profile.internal.entity.ProfileStatus;
 import com.affiliateLink.profile.internal.entity.Publisher;
@@ -38,7 +38,7 @@ class ProfileModuleIT {
         Long id = activeAdvertiser("contact@acme.com");
 
         // When
-        adminProfileService.updateStatus(id, ProfileStatus.SUSPENDED);
+        adminProfileService.updateStatus(id, ProfileStatus.SUSPENDED, 0L);
 
         // Then
         assertThat(events.ofType(ProfileSuspended.class)).hasSize(1);
@@ -52,7 +52,7 @@ class ProfileModuleIT {
         Long id = activePublisher("sara@example.com");
 
         // When
-        adminProfileService.updateStatus(id, ProfileStatus.SUSPENDED);
+        adminProfileService.updateStatus(id, ProfileStatus.SUSPENDED, 0L);
 
         // Then : c'est aux listeners de décider quoi faire d'un publisher
         assertThat(events.ofType(ProfileSuspended.class).matching(ProfileSuspended::profileId, id::equals)).hasSize(1);
@@ -66,7 +66,7 @@ class ProfileModuleIT {
         Long id = advertiserRepository.save(newAdvertiser("contact@acme.com")).getId();
 
         // When
-        adminProfileService.updateStatus(id, ProfileStatus.ACTIVE);
+        adminProfileService.updateStatus(id, ProfileStatus.ACTIVE, 0L);
 
         // Then
         assertThat(events.ofType(ProfileSuspended.class)).isEmpty();
@@ -81,7 +81,7 @@ class ProfileModuleIT {
         Long id = advertiserRepository.save(advertiser).getId();
 
         // When
-        adminProfileService.updateStatus(id, ProfileStatus.ACTIVE);
+        adminProfileService.updateStatus(id, ProfileStatus.ACTIVE, 0L);
 
         // Then
         assertThat(events.ofType(ProfileSuspended.class)).isEmpty();
@@ -93,7 +93,7 @@ class ProfileModuleIT {
         Long id = advertiserRepository.save(newAdvertiser("contact@acme.com")).getId();
 
         // When / Then
-        assertThatThrownBy(() -> adminProfileService.updateStatus(id, ProfileStatus.SUSPENDED))
+        assertThatThrownBy(() -> adminProfileService.updateStatus(id, ProfileStatus.SUSPENDED, 0L))
                 .isInstanceOf(InvalidStatusTransitionException.class);
         assertThat(events.ofType(ProfileSuspended.class)).isEmpty();
         assertThat(advertiserRepository.findById(id).orElseThrow().getStatus()).isEqualTo(ProfileStatus.PENDING);
@@ -101,7 +101,7 @@ class ProfileModuleIT {
 
     @Test
     void suspendingAnUnknownProfileFailsAndPublishesNothing(PublishedEvents events) {
-        assertThatThrownBy(() -> adminProfileService.updateStatus(999_999L, ProfileStatus.SUSPENDED))
+        assertThatThrownBy(() -> adminProfileService.updateStatus(999_999L, ProfileStatus.SUSPENDED, 0L))
                 .isInstanceOf(ResourceNotFoundException.class);
         assertThat(events.ofType(ProfileSuspended.class)).isEmpty();
     }

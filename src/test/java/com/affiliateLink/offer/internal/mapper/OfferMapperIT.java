@@ -12,7 +12,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 
-import com.affiliateLink.common.Niche; // بدل المسار إلا خليتو فـ بلاصة أخرى
+import com.affiliateLink.common.Niche;
 import com.affiliateLink.offer.internal.dto.OfferCreateRequest;
 import com.affiliateLink.offer.internal.dto.OfferResponse;
 import com.affiliateLink.offer.internal.dto.OfferSummaryResponse;
@@ -42,9 +42,11 @@ class OfferMapperIT {
     @Test
     void toEntityCopiesFieldsAndLeavesTagsEmpty() {
         OfferCreateRequest request = new OfferCreateRequest(
-                7L, "Pro VPN", "Fast VPN", "https://vpn.example.com", Niche.TECH, Set.of("vpn"));
+                "Pro VPN", "Fast VPN", "https://vpn.example.com", Niche.TECH, Set.of("vpn"));
 
-        Offer offer = offerMapper.toEntity(request);
+        Offer offer = offerMapper.toEntity(request, 7L);
+
+        assertEquals(7L, offer.getAdvertiserId());
 
         assertEquals(7L, offer.getAdvertiserId());
         assertEquals("Pro VPN", offer.getTitle());
