@@ -102,14 +102,6 @@ class AdminProfileControllerIT {
                 verifyNoInteractions(adminProfileService);
         }
 
-        private static final UsernamePasswordAuthenticationToken ADVERTISER = UsernamePasswordAuthenticationToken
-                        .authenticated(new CurrentProfile(1L, Role.ADVERTISER), null, List.of());
-
-        @BeforeEach
-        void loggedInAsAdvertiser() {
-                SecurityContextHolder.getContext().setAuthentication(ADVERTISER);
-        }
-
         @AfterEach
         void logout() {
                 SecurityContextHolder.clearContext();
