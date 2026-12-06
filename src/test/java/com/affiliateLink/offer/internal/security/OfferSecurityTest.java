@@ -1,6 +1,9 @@
 package com.affiliateLink.offer.internal.security;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
@@ -20,25 +23,14 @@ class OfferSecurityTest {
 
     private static final CurrentProfile ADVERTISER_7 = new CurrentProfile(7L, Role.ADVERTISER);
 
-    @Mock OfferRepository offerRepository;
-    @Mock CampaignRepository campaignRepository;
-    @InjectMocks OfferSecurity offerSecurity;
+    @Mock
+    OfferRepository offerRepository;
+    @Mock
+    CampaignRepository campaignRepository;
+    @InjectMocks
+    OfferSecurity offerSecurity;
 
     // ---------- offres ----------
-
-    @Test
-    void theOwnerOfAnOfferIsRecognised() {
-        when(offerRepository.existsByIdAndAdvertiserId(42L, 7L)).thenReturn(true);
-
-        assertThat(offerSecurity.isOfferOwner(42L, ADVERTISER_7)).isTrue();
-    }
-
-    @Test
-    void anotherAdvertiserIsNotTheOwnerOfTheOffer() {
-        when(offerRepository.existsByIdAndAdvertiserId(42L, 7L)).thenReturn(false);
-
-        assertThat(offerSecurity.isOfferOwner(42L, ADVERTISER_7)).isFalse();
-    }
 
     @Test
     void withoutAnAuthenticatedProfileTheAnswerIsNoAndTheDatabaseIsNotQueried() {
@@ -62,5 +54,29 @@ class OfferSecurityTest {
         when(campaignRepository.existsByIdAndOfferAdvertiserId(3L, 7L)).thenReturn(false);
 
         assertThat(offerSecurity.isCampaignOwner(3L, ADVERTISER_7)).isFalse();
+    }
+
+    @Test
+    void theOwnerOfAnOfferIsRecognised() {
+        when(offerRepository.existsById(42L)).thenReturn(true);
+        when(offerRepository.existsByIdAndAdvertiserId(42L, 7L)).thenReturn(true);
+
+        assertThat(offerSecurity.isOfferOwner(42L, ADVERTISER_7)).isTrue();
+    }
+
+    @Test
+    void anotherAdvertiserIsNotTheOwnerOfTheOffer() {
+        when(offerRepository.existsById(42L)).thenReturn(true);
+        when(offerRepository.existsByIdAndAdvertiserId(42L, 7L)).thenReturn(false);
+
+        assertThat(offerSecurity.isOfferOwner(42L, ADVERTISER_7)).isFalse();
+    }
+
+    @Test
+    void anUnknownOfferIsLetThroughSoThatTheServiceAnswers404() {
+        when(offerRepository.existsById(42L)).thenReturn(false);
+
+        assertThat(offerSecurity.isOfferOwner(42L, ADVERTISER_7)).isTrue();
+        verify(offerRepository, never()).existsByIdAndAdvertiserId(any(), any());
     }
 }

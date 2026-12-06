@@ -84,4 +84,40 @@ class OfferOwnershipIT extends AbstractIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON).content(UPDATE))
                 .andExpect(status().isOk());
     }
+
+
+        private static final String CAMPAIGN = """
+            {"name":"Été","startDate":"%s","endDate":"%s","budget":1000.00,"payoutModel":"CPC","payoutValue":0.50}
+            """.formatted(LocalDate.now(), LocalDate.now().plusDays(30));
+
+    // ---------- propriétaire autorisé (campagnes) ----------
+
+    @Test
+    void theOwnerCanAddACampaignAndChangeItsStatus() throws Exception {
+        anonymousMvc.perform(post("/api/offres/{id}/campaigns", offerId).with(asAdvertiser(owner))
+                        .contentType(MediaType.APPLICATION_JSON).content(CAMPAIGN))
+                .andExpect(status().isCreated());
+        anonymousMvc.perform(patch("/api/campaigns/{id}/status", campaignId).with(asAdvertiser(owner))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"ACTIVE\"}"))
+                .andExpect(status().isNoContent());
+    }
+
+    // ---------- ressource inexistante : 404 (pas 403) ----------
+
+    @Test
+    void anUnknownOfferReturns404() throws Exception {
+        anonymousMvc.perform(put("/api/offres/{id}", 999_999).with(asAdvertiser(owner))
+                        .contentType(MediaType.APPLICATION_JSON).content(UPDATE))
+                .andExpect(status().isNotFound());
+        anonymousMvc.perform(post("/api/offres/{id}/campaigns", 999_999).with(asAdvertiser(owner))
+                        .contentType(MediaType.APPLICATION_JSON).content(CAMPAIGN))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void anUnknownCampaignReturns404() throws Exception {
+        anonymousMvc.perform(patch("/api/campaigns/{id}/status", 999_999).with(asAdvertiser(owner))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"ACTIVE\"}"))
+                .andExpect(status().isNotFound());
+    }
 }
