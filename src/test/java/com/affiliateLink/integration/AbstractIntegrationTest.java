@@ -7,12 +7,13 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.Duration;
 import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
-
+import static org.awaitility.Awaitility.await;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -104,9 +105,13 @@ abstract class AbstractIntegrationTest {
 
     @BeforeEach
     void startFromAnEmptyDatabase() {
-        jdbcTemplate.execute(
-                """
-                        TRUNCATE TABLE offer_offer_tags, offer_campaigns, offer_offers, offer_tags,
+        // Les listeners @Async d'un test précédent (ProfileSuspended) peuvent encore écrire :
+        // on attend qu'ils aient fini, sinon TRUNCATE et le listener se bloquent (deadlock).
+        await().atMost(Duration.ofSeconds(10)).until(() ->
+                count("SELECT COUNT(*) FROM event_publication WHERE completion_date IS NULL") == 0);
+
+        jdbcTemplate.execute("""
+                TRUNCATE TABLE offer_offer_tags, offer_campaigns, offer_offers, offer_tags,
                                         profile_refresh_tokens,
                                         profile_admins, profile_publishers, profile_advertisers, profile_profiles, event_publication
                          RESTART IDENTITY CASCADE""");

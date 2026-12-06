@@ -5,7 +5,7 @@ import com.affiliateLink.offer.internal.dto.OfferResponse;
 import com.affiliateLink.offer.internal.dto.OfferSummaryResponse;
 import com.affiliateLink.offer.internal.dto.OfferUpdateRequest;
 import com.affiliateLink.offer.internal.dto.PageResponse;
-import com.affiliateLink.offer.internal.entity.Niche;
+import com.affiliateLink.common.Niche;
 
 import org.springframework.data.domain.Pageable;
 

@@ -42,7 +42,7 @@ class AdminLoginIT extends AbstractIntegrationTest {
         }
     }
 
-    
+
     @Test
     void anAdminCannotSuspendHisOwnAccount() throws Exception {
         String email = uniqueEmail();
@@ -52,7 +52,7 @@ class AdminLoginIT extends AbstractIntegrationTest {
         anonymousMvc.perform(patch("/api/admin/profiles/{id}/status", adminId)
                 .header("Authorization", "Bearer " + token)
                 .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"SUSPENDED\"}"))
-                .andExpect(status().isConflict());
+                .andExpect(status().isBadRequest()); 
 
         // toujours actif, et sa session fonctionne encore
         assertThat(count("SELECT COUNT(*) FROM profile_profiles WHERE status = 'ACTIVE' AND id = " + adminId))

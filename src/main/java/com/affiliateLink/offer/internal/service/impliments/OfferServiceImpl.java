@@ -22,7 +22,7 @@ import com.affiliateLink.offer.internal.dto.OfferResponse;
 import com.affiliateLink.offer.internal.dto.OfferSummaryResponse;
 import com.affiliateLink.offer.internal.dto.OfferUpdateRequest;
 import com.affiliateLink.offer.internal.dto.PageResponse;
-import com.affiliateLink.offer.internal.entity.Niche;
+import com.affiliateLink.common.Niche;
 import com.affiliateLink.offer.internal.entity.Offer;
 import com.affiliateLink.offer.internal.entity.Tag;
 import com.affiliateLink.offer.internal.mapper.OfferMapper;
@@ -45,7 +45,7 @@ public class OfferServiceImpl implements OfferService{
     private final ProfileApi profileApi;
 
     public OfferServiceImpl(OfferRepository offerRepository, TagRepository tagRepository,
-            OfferMapper offerMapper, ProfileApi profileApi) {
+        OfferMapper offerMapper, ProfileApi profileApi) {
         this.offerRepository = offerRepository;
         this.tagRepository = tagRepository;
         this.offerMapper = offerMapper;

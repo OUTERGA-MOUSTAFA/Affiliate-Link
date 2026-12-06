@@ -15,7 +15,7 @@ import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 
-import com.affiliateLink.offer.internal.entity.Niche;
+import com.affiliateLink.common.Niche;
 import com.affiliateLink.profile.internal.entity.Advertiser;
 import com.affiliateLink.profile.internal.entity.Publisher;
 import com.affiliateLink.profile.internal.repository.ProfileRepository;

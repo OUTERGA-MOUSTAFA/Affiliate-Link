@@ -4,7 +4,7 @@ import java.util.Locale;
 
 import org.springframework.data.jpa.domain.Specification;
 
-import com.affiliateLink.offer.internal.entity.Niche;
+import com.affiliateLink.common.Niche;
 import com.affiliateLink.offer.internal.entity.Offer;
 import com.affiliateLink.offer.internal.entity.Tag;
 

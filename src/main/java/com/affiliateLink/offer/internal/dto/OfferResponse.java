@@ -4,7 +4,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Set;
 
-import com.affiliateLink.offer.internal.entity.Niche;
+import com.affiliateLink.common.Niche;
 
 public record OfferResponse(
                 Long id,

@@ -1,6 +1,6 @@
 package com.affiliateLink.profile.internal.dto;
 
-import com.affiliateLink.offer.internal.entity.Niche;
+import com.affiliateLink.common.Niche;
 
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;

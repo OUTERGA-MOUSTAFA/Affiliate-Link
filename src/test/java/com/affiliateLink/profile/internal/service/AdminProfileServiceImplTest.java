@@ -19,13 +19,13 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import com.affiliateLink.common.InvalidStatusTransitionException;
+import com.affiliateLink.common.SelfSuspensionException;
 import com.affiliateLink.profile.ProfileSuspended;
 import com.affiliateLink.profile.internal.entity.Advertiser;
 import com.affiliateLink.profile.internal.entity.ProfileStatus;
 import com.affiliateLink.profile.internal.repository.ProfileRepository;
 import com.affiliateLink.profile.internal.security.RefreshTokenService;
 import com.affiliateLink.profile.internal.service.impliments.AdminProfileServiceImpl;
-
 @ExtendWith(MockitoExtension.class)
 class AdminProfileServiceImplTest {
 
@@ -56,7 +56,7 @@ class AdminProfileServiceImplTest {
         @Test
     void anAdminCannotSuspendHimself() {
         assertThatThrownBy(() -> service.updateStatus(1L, ProfileStatus.SUSPENDED, 1L))
-                .isInstanceOf(InvalidStatusTransitionException.class);
+                .isInstanceOf(SelfSuspensionException.class);   
 
         verify(profileRepository, never()).findById(any());
         verify(refreshTokenService, never()).revokeAll(any());

@@ -19,7 +19,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 
 import com.affiliateLink.common.DuplicateEmailException;
 import com.affiliateLink.common.ResourceNotFoundException;
-import com.affiliateLink.offer.internal.entity.Niche;
+import com.affiliateLink.common.Niche;
 import com.affiliateLink.profile.internal.dto.PublisherCreateRequest;
 import com.affiliateLink.profile.internal.entity.ProfileStatus;
 import com.affiliateLink.profile.internal.entity.Publisher;
