@@ -92,6 +92,9 @@ class SecurityRulesIT extends AbstractIntegrationTest {
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"ACTIVE\"}"))
                 .andExpect(status().isForbidden());
+                
+                assertThat(count("SELECT COUNT(*) FROM profile_profiles WHERE status = 'PENDING' AND id = " + victim))
+                .isEqualTo(1);
     }
 
     @Test

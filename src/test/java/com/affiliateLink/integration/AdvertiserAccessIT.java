@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
+import static org.assertj.core.api.Assertions.assertThat;
 /** Un advertiser connecté lit et écrit les offres/campagnes, mais n'accède pas aux routes admin (403). */
 class AdvertiserAccessIT extends AbstractIntegrationTest {
 
@@ -76,6 +77,8 @@ class AdvertiserAccessIT extends AbstractIntegrationTest {
         anonymousMvc.perform(asAdvertiser(patch("/api/admin/profiles/{id}/status", advertiserId))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"SUSPENDED\"}"))
                 .andExpect(status().isForbidden());
+                assertThat(count("SELECT COUNT(*) FROM profile_profiles WHERE status = 'ACTIVE' AND id = " + advertiserId))
+                .isEqualTo(1);
         anonymousMvc.perform(asAdvertiser(get("/api/advertisers"))).andExpect(status().isForbidden());
         anonymousMvc.perform(asAdvertiser(get("/api/publishers"))).andExpect(status().isForbidden());
     }

@@ -8,16 +8,16 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.affiliateLink.common.InvalidStatusTransitionException;
 import com.affiliateLink.common.ResourceNotFoundException;
+import com.affiliateLink.common.SelfSuspensionException;
 import com.affiliateLink.profile.ProfileSuspended;
 import com.affiliateLink.profile.internal.entity.Profile;
 import com.affiliateLink.profile.internal.entity.ProfileStatus;
 import com.affiliateLink.profile.internal.repository.ProfileRepository;
 import com.affiliateLink.profile.internal.service.AdminProfileService;
-
 import com.affiliateLink.profile.internal.security.RefreshTokenService;
 
 @Service
-public class AdminProfileServiceImpl implements AdminProfileService{
+public class AdminProfileServiceImpl implements AdminProfileService {
 
     private static final Logger log = LoggerFactory.getLogger(AdminProfileServiceImpl.class);
 
@@ -38,10 +38,11 @@ public class AdminProfileServiceImpl implements AdminProfileService{
     @Override
     @Transactional // save event f event_publication
     public void updateStatus(Long id, ProfileStatus targetStatus, Long actorId) {
-        // Un admin ne se suspend pas lui-même : risque de plateforme sans administrateur
+        // Un admin ne se suspend pas lui-même : risque de plateforme sans
+        // administrateur
         if (targetStatus == ProfileStatus.SUSPENDED && id.equals(actorId)) {
             log.warn("Auto-suspension refused for profile {}", id);
-            throw new InvalidStatusTransitionException("Un administrateur ne peut pas suspendre son propre compte");
+            throw new SelfSuspensionException();
         }
 
         Profile profile = profileRepository.findById(id)
@@ -62,7 +63,8 @@ public class AdminProfileServiceImpl implements AdminProfileService{
                     break;
                 case SUSPENDED:
                     profile.suspend();
-                    // 1. couper toutes les sessions (sinon une réactivation les rendrait à nouveau valides)
+                    // 1. couper toutes les sessions (sinon une réactivation les rendrait à nouveau
+                    // valides)
                     int revoked = refreshTokenService.revokeAll(profile.getId());
                     log.info("Profile {} suspended: {} refresh token(s) revoked", id, revoked);
                     // 2. prévenir les autres modules (offer met les campagnes en pause)
@@ -80,6 +82,5 @@ public class AdminProfileServiceImpl implements AdminProfileService{
         profileRepository.save(profile);
         log.info("Profile {} status changed: {} -> {}", id, previous, targetStatus);
     }
-
 
 }

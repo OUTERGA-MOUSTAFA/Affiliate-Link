@@ -23,6 +23,26 @@ class AdminLoginIT extends AbstractIntegrationTest {
                 .andExpect(status().isOk());
     }
 
+        @Test
+    void aRealAdminActivatesSuspendsAndReactivatesAProfile() throws Exception {
+        String email = uniqueEmail();
+        activeAdmin(email);
+        String token = accessTokenOf(email);
+        long advertiser = createAdvertiser(uniqueEmail(), "Acme");          // PENDING
+
+        for (String[] step : new String[][] { { "ACTIVE", "ACTIVE" },       // activate
+                                              { "SUSPENDED", "SUSPENDED" }, // suspend
+                                              { "ACTIVE", "ACTIVE" } }) {   // reactivate
+            anonymousMvc.perform(patch("/api/admin/profiles/{id}/status", advertiser)
+                            .header("Authorization", "Bearer " + token)
+                            .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"" + step[0] + "\"}"))
+                    .andExpect(status().isNoContent());
+            assertThat(count("SELECT COUNT(*) FROM profile_profiles WHERE status = '" + step[1] + "' AND id = " + advertiser))
+                    .isEqualTo(1);
+        }
+    }
+
+    
     @Test
     void anAdminCannotSuspendHisOwnAccount() throws Exception {
         String email = uniqueEmail();
