@@ -40,7 +40,7 @@ class AdvertiserAccessIT extends AbstractIntegrationTest {
 
     private String offerBody() {
         return """
-                {title":"Nouvelle offre","description":"d","landingUrl":"https://example.com","niche":"TECH","tags":[]}
+                {"title":"Nouvelle offre","description":"d","landingUrl":"https://example.com","niche":"TECH","tags":[]}
                 """.formatted(advertiserId);
     }
 

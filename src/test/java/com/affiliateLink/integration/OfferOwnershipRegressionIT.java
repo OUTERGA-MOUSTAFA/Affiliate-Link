@@ -69,4 +69,19 @@ class OfferOwnershipRegressionIT extends AbstractIntegrationTest {
         assertThat(ownerIn(json)).isEqualTo(attacker);
         assertThat(count("SELECT COUNT(*) FROM offer_offers WHERE advertiser_id = 999999")).isZero();
     }
+        @Test
+    void anAccessTokenIssuedBeforeSuspensionCannotCreateOffers() throws Exception {
+        // le token a été obtenu AVANT la suspension (@BeforeEach) et reste valide jusqu'à 15 min
+        setProfileStatus(attacker, "SUSPENDED");
+
+        anonymousMvc.perform(post("/api/offres")
+                        .header("Authorization", "Bearer " + attackerToken)
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"title":"Après suspension","description":"d",
+                                 "landingUrl":"https://example.com","niche":"TECH","tags":[]}
+                                """))
+                .andExpect(status().isConflict());
+
+        assertThat(count("SELECT COUNT(*) FROM offer_offers WHERE advertiser_id = " + attacker)).isZero();
+    }
 }
