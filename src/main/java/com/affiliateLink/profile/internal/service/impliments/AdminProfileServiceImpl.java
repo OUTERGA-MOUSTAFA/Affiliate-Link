@@ -55,12 +55,6 @@ public class AdminProfileServiceImpl implements AdminProfileService{
                     }
                     break;
                 case SUSPENDED:
-                    // profile.suspend();
-                    // eventPublisher.publishEvent(new ProfileSuspended(profile.getId()));// hada hewa lbo9 li kay gol l
-                                                                                       // offer
-                                                                                       // o campaigin rah had advertiser
-                                                                                       // id
-                                                                                       // t suspenda dire khdemtkem
                     profile.suspend();
                     // 1. couper toutes les sessions (sinon une réactivation les rendrait à nouveau valides)
                     int revoked = refreshTokenService.revokeAll(profile.getId());
