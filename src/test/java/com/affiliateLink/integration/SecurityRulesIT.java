@@ -66,6 +66,28 @@ class SecurityRulesIT extends AbstractIntegrationTest {
     }
 
     @Test
+    void anExpiredOrBrokenTokenDoesNotBlockPublicRoutes() throws Exception {
+        // un client qui renvoie un vieux token doit pouvoir se reconnecter
+        String email = uniqueEmail();
+        setProfileStatus(createAdvertiser(email, "Acme"), "ACTIVE");
+
+        anonymousMvc.perform(post("/api/auth/login")
+                .header("Authorization", "Bearer pas-un-jwt")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"%s\",\"password\":\"%s\"}".formatted(email, PASSWORD)))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void anInvalidTokenOnAnAdminRouteGives401NotA403() throws Exception {
+        // pas d'identité => "connecte-toi" (401), et non "tu n'as pas le droit" (403)
+        anonymousMvc.perform(patch("/api/admin/profiles/{id}/status", 1)
+                .header("Authorization", "Bearer pas-un-jwt")
+                .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"ACTIVE\"}"))
+                .andExpect(problem(HttpStatus.UNAUTHORIZED));
+    }
+
+    @Test
     void loginIsOpenWithoutToken() throws Exception {
         accessTokenOf(); // échouerait si /api/auth/login exigeait un token
     }
