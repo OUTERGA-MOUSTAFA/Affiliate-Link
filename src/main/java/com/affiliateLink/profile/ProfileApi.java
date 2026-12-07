@@ -22,5 +22,5 @@ public interface ProfileApi {
     //  return false si le profil n'existe pas, n'est pas un publisher,
     //   ou est PENDING ou SUSPENDED
     //  
-    boolean isActivePublisher(Long id);
+    boolean isActivePublisher(Long id);//dans l'API publique de profile et son implémentation interne.
 }
