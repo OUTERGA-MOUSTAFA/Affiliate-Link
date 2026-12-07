@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.modulith.core.ApplicationModules;
+import org.springframework.modulith.docs.Documenter;
 
 class ModularityTest {
 
@@ -19,5 +20,15 @@ class ModularityTest {
         assertThat(modules.getModuleByName("common")).isPresent();
         assertThat(modules.getModuleByName("profile")).isPresent();
         assertThat(modules.getModuleByName("offer")).isPresent();
+    }
+
+    @Test
+    void writesTheModuleDocumentation() {
+        // génère target/spring-modulith-docs : diagramme global (PlantUML) + une fiche
+        // par module
+        new Documenter(modules)
+                .writeModulesAsPlantUml()
+                .writeIndividualModulesAsPlantUml()
+                .writeModuleCanvases();
     }
 }
