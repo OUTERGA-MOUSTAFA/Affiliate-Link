@@ -64,7 +64,7 @@ class CampaignJourneyIT extends AbstractIntegrationTest {
                                 .andExpect(jsonPath("$.offerId").value(offer));
         }
 
-        @Test
+                @Test
         void aCampaignForAnUnknownOfferReturns404() throws Exception {
                 postCampaign(999_999L, "Winter", LocalDate.now(), LocalDate.now().plusDays(30), "CPC", "0.50")
                                 .andExpect(status().isNotFound());

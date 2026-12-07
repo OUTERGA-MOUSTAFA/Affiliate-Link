@@ -34,6 +34,7 @@ public class AdvertiserController {
     }
 
     @GetMapping("/advertisers/{id}")
+    @PreAuthorize("hasRole('ADMIN') or #id == principal.id()")
     public AdvertiserResponse getAdvertiserById(@PathVariable Long id){
         return AdvertiserResponse.from(advertiserService.findById(id));
     }

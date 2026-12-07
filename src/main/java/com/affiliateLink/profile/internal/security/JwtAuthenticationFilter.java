@@ -20,6 +20,9 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
+//Authentifie la requête à partir du Bearer token, sans jamais répondre lui-même.
+//  Token absent ou invalide : la requête continue en anonyme ; si la route est protégée,
+//  l'AuthorizationFilter refuse et l'AuthenticationEntryPoint écrit le 401 (ProblemDetail).
 public class JwtAuthenticationFilter extends OncePerRequestFilter{
 
     private static final Logger log = LoggerFactory.getLogger(JwtAuthenticationFilter.class);
@@ -32,9 +35,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter{
     }
 
     @Override 
-    public void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
-            throws ServletException, IOException {
-        String authHeader = request.getHeader("Authorization");
+    protected  void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
+            throws ServletException, IOException { 
 String header = request.getHeader(HttpHeaders.AUTHORIZATION);
 
         if (header != null && header.startsWith(BEARER_PREFIX)) {

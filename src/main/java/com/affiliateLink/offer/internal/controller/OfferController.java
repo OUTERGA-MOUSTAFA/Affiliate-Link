@@ -44,7 +44,7 @@ public class OfferController {
     }
 
     @PutMapping("/{id}") // 200
-    @PreAuthorize("hasRole('ADVERTISER')")
+    @PreAuthorize("hasRole('ADMIN') or @offerSecurity.isOfferOwner(#id, principal)")
     public OfferResponse update(@PathVariable Long id,
         //DispatcherServlet → lire JSON + @Valid → proxy de @PreAuthorize → mon méthode
             @Valid @RequestBody OfferUpdateRequest request) {

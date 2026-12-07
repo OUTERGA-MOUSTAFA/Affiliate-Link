@@ -39,4 +39,22 @@ public final class ProblemDetailMatchers {
             assertThat(detail).contains(part);
         };
     }
+
+    // Aucune fuite dans le corps : ni stack trace, ni nom de classe Java, ni contenu du JWT.
+    // secrets : valeurs qui ne doivent jamais être renvoyées (ex. le token ou le mot de passe envoyés)
+    public static ResultMatcher noInternalDetails(String... secrets) {
+        return result -> {
+            String body = result.getResponse().getContentAsString(StandardCharsets.UTF_8);
+            assertThat(body)
+                    .doesNotContain("Exception")             // BadCredentialsException, JwtException...
+                    .doesNotContain("\tat ")                 // ligne de stack trace
+                    .doesNotContain("\"trace\"")             // champ trace de Spring Boot
+                    .doesNotContain("io.jsonwebtoken")       // bibliothèque JWT
+                    .doesNotContain("com.affiliateLink")     // nos packages
+                    .doesNotContain("org.springframework");
+            for (String secret : secrets) {
+                assertThat(body).doesNotContain(secret);
+            }
+        };
+    }
 }

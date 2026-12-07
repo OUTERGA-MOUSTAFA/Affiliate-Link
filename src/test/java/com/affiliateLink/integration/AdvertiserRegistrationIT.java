@@ -3,7 +3,10 @@ package com.affiliateLink.integration;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import org.springframework.http.MediaType;
+import com.jayway.jsonpath.JsonPath;
 import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.Test;
 
@@ -82,5 +85,22 @@ class AdvertiserRegistrationIT extends AbstractIntegrationTest {
         postPublisher("shared@example.com").andExpect(status().isConflict());
 
         Assertions.assertThat(count("SELECT COUNT(*) FROM profile_publishers")).isZero();
+    }
+
+     @Test
+    void roleAndStatusSentAtRegistrationAreIgnored() throws Exception {
+        String json = anonymousMvc.perform(post("/api/advertisers").contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"email":"%s","password":"%s","nomEntreprise":"Sneaky","secteur":"TECH",
+                                 "status":"ACTIVE","role":"ADMIN"}
+                                """.formatted(uniqueEmail(), PASSWORD)))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+
+        long id = JsonPath.<Number>read(json, "$.id").longValue();
+        // toujours PENDING (pas de validation contournée) et toujours un advertiser (pas d'admin)
+        assertThat(count("SELECT COUNT(*) FROM profile_profiles WHERE status = 'PENDING' AND id = " + id)).isEqualTo(1);
+        assertThat(count("SELECT COUNT(*) FROM profile_advertisers WHERE id = " + id)).isEqualTo(1);
+        assertThat(count("SELECT COUNT(*) FROM profile_admins WHERE id = " + id)).isZero();
     }
 }

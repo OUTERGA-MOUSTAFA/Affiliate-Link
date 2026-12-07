@@ -24,12 +24,15 @@ import jakarta.servlet.DispatcherType;
 
 @Configuration
 @EnableWebSecurity
-@EnableMethodSecurity // Sécurité par méthode ayi method fiha @PreAuthorize bhla had @EnableMethodSecurity ghadi ipassiha
+@EnableMethodSecurity // Sécurité par méthode ayi method fiha @PreAuthorize bhla had
+                      // @EnableMethodSecurity ghadi ipassiha
 @EnableConfigurationProperties({ JwtProperties.class, InitialAdminProperties.class })
 class SecurityConfig {
 
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http, JwtService jwtService) throws Exception {
+    SecurityFilterChain securityFilterChain(HttpSecurity http, JwtService jwtService,
+            ProblemDetailAuthenticationEntryPoint authenticationEntryPoint,
+            ProblemDetailAccessDeniedHandler accessDeniedHandler) throws Exception {
         return http
                 // API stateless sans cookie : pas de CSRF
                 .csrf(AbstractHttpConfigurer::disable)// CSRF désactiv
@@ -37,9 +40,11 @@ class SecurityConfig {
                 .httpBasic(AbstractHttpConfigurer::disable)
                 .formLogin(AbstractHttpConfigurer::disable)
                 // Sans ça, une requête anonyme sur une route protégée renverrait 403 au lieu de
-                // 401
-                // (remplacé par un EntryPoint au format ProblemDetail dans US-15)
-                .exceptionHandling(e -> e.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
+                // 401 et 403 de la chaîne de filtres au format ProblemDetail, comme les autres
+                // erreurs
+                .exceptionHandling(e -> e
+                        .authenticationEntryPoint(authenticationEntryPoint)
+                        .accessDeniedHandler(accessDeniedHandler))
                 .addFilterBefore(new JwtAuthenticationFilter(jwtService), UsernamePasswordAuthenticationFilter.class)
 
                 // TEMPORAIRE : routes encore ouvertes, fermées route par route avec leurs tests

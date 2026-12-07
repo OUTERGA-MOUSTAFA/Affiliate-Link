@@ -76,7 +76,7 @@ class JwtAuthenticationFilterTest {
         filter.doFilter(request, response, chain);
 
         assertThat(authentication()).isNull();
-        assertThat(chain.getRequest()).isNotNull(); // le filtre ne décide pas : l'AuthorizationFilter le fera
+        assertThat(chain.getRequest()).isNotNull(); // la requête a continué
         assertThat(response.getStatus()).isEqualTo(200); // aucun 401 écrit par le filtre
     }
 

@@ -7,4 +7,7 @@ import com.affiliateLink.offer.internal.entity.Offer;
 
 public interface OfferRepository extends JpaRepository<Offer, Long> , JpaSpecificationExecutor<Offer>{
     //  JpaSpecificationExecutor هو اللي كيعطيك findAll(Specification, Pageable). بلاه ما كاين بحث ديناميكي.
+
+     // Propriété : l'offre existe ET appartient à cet advertiser. 
+    boolean existsByIdAndAdvertiserId(Long id, Long advertiserId);
 }

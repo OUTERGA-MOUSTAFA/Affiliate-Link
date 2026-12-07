@@ -43,6 +43,7 @@ public class PublisherController {
     }
 
     @GetMapping("/publishers/{id}")
+    @PreAuthorize("hasRole('ADMIN') or #id == principal.id()")
     public PublisherResponse findById(@PathVariable Long id) {
         return PublisherResponse.from(publisherService.findById(id));
     }
