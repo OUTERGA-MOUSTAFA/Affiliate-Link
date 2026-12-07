@@ -144,7 +144,7 @@ class AdvertiserSuspensionIT extends AbstractIntegrationTest {
 
         // Then
         await().atMost(WAIT).untilAsserted(() -> assertThat(output.getAll())
-                .contains("Stop sharing links of Acme")
-                .contains("sent to 1 publisher(s)"));
+                .contains("Notification sent to 1 publisher(s)")
+                .doesNotContain("Acme"));  
     }
 }

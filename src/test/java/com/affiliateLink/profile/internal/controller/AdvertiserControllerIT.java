@@ -1,5 +1,6 @@
 package com.affiliateLink.profile.internal.controller;
 
+import static com.affiliateLink.ProblemDetailMatchers.detail;
 import static com.affiliateLink.ProblemDetailMatchers.detailContains;
 import static com.affiliateLink.ProblemDetailMatchers.problem;
 import static org.mockito.ArgumentMatchers.any;
@@ -79,10 +80,11 @@ class AdvertiserControllerIT {
     @Test
     void createWithAnEmailAlreadyUsedReturns409() throws Exception {
         when(advertiserService.creaAdvertiser(any(AdvertiserCreateRequest.class)))
-                .thenThrow(new DuplicateEmailException("Un compte existe déjà avec l'email : contact@acme.com"));
+                .thenThrow(new DuplicateEmailException());
 
         mockMvc.perform(post("/api/advertisers").contentType(MediaType.APPLICATION_JSON).content(VALID_BODY))
-                .andExpect(problem(HttpStatus.CONFLICT));
+                .andExpect(problem(HttpStatus.CONFLICT))
+                .andExpect(detail("Un compte existe déjà avec cet email"));
     }
 
     @Test

@@ -68,4 +68,10 @@ public class RefreshToken {
     public Instant getExpiresAt() { return expiresAt; }
     public boolean isRevoked() { return revoked; }
     public Instant getCreatedAt() { return createdAt; }
+
+    // Sans le hash du token.
+    @Override
+    public String toString() {
+        return "RefreshToken[id=" + id + ", revoked=" + revoked + ", expiresAt=" + expiresAt + "]";
+    }
 }

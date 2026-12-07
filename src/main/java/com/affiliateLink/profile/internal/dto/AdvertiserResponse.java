@@ -24,4 +24,10 @@ public record AdvertiserResponse(
                 adv.getStatus(),
                 adv.getCreatedAt());
     }
+
+        /** L'email est renvoyé en JSON au propriétaire, mais jamais écrit dans un log. */
+    @Override
+    public String toString() {
+        return "AdvertiserResponse[id=" + id + ", status=" + status + "]";   // adapter le nom
+    }
 }

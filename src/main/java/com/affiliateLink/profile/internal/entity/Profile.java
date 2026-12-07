@@ -4,6 +4,7 @@ import java.time.LocalDateTime;
 
 import com.affiliateLink.common.InvalidStatusTransitionException;
 import com.affiliateLink.profile.Role;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -23,10 +24,11 @@ public abstract class Profile {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
-
+    @JsonIgnore
     @Column(nullable = false, unique = true)
     private String email;
 
+    @JsonIgnore// jamais sérialisé, même si l'entité est renvoyée par erreur
     @Column(nullable = false)
     private String password;
 
@@ -91,4 +93,9 @@ public abstract class Profile {
         transitionTo(ProfileStatus.ACTIVE, ProfileStatus.SUSPENDED);
     }
 
+    /** Sans email ni mot de passe (loi 09-08) : seuls l'id, le rôle et le statut sont affichés. */
+    @Override
+    public String toString() {
+        return getClass().getSimpleName() + "[id=" + id + ", role=" + getRole() + ", status=" + status + "]";
+    }
 }

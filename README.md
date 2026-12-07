@@ -29,6 +29,8 @@ Les deux modules sont indépendants : ils communiquent uniquement par leurs **AP
 
 Le projet est protégé par **239 tests automatisés** (unitaires, repository, contrôleur, module et intégration complète), une mesure de couverture **JaCoCo** et une analyse **SonarQube** : voir [Tests](#tests) et [Qualité du code](#qualité-du-code).
 
+L'API est sécurisée par **Spring Security** et des **tokens JWT** : authentification sans session, droits par rôle et par propriété, erreurs au format ProblemDetail. Voir [Sécurité](#sécurité).
+
 ## Sommaire
 
 - [Fonctionnalités](#fonctionnalités)
@@ -45,6 +47,7 @@ Le projet est protégé par **239 tests automatisés** (unitaires, repository, c
 - [Tests](#tests)
 - [Qualité du code](#qualité-du-code)
 - [Décisions de conception](#décisions-de-conception)
+- [Sécurité](#sécurité)
 - [Limites connues](#limites-connues)
 
 ## Fonctionnalités
@@ -303,11 +306,13 @@ Les tables sont créées et versionnées via Flyway (`src/main/resources/db/migr
 
 ### Lancer l'application
 
+Définissez d'abord les variables d'environnement (`JWT_SECRET`, `DB_PASSWORD`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`) : voir [Lancer le projet avec la sécurité](#lancer-le-projet-avec-la-sécurité). Sans `JWT_SECRET`, l'application ne démarre pas.
+
 ```bash
 ./mvnw spring-boot:run
 ```
 
-Spring Boot détecte automatiquement `docker-compose.yml` et démarre PostgreSQL avant de lancer l'application (le conteneur reste démarré après l'arrêt de l'application : `lifecycle-management: start-only`). Flyway applique les migrations au démarrage (`V1` à `V9`).
+Spring Boot détecte automatiquement `docker-compose.yml` et démarre PostgreSQL avant de lancer l'application (le conteneur reste démarré après l'arrêt de l'application : `lifecycle-management: start-only`). Flyway applique les migrations au démarrage (`V1` à `V12`).
 
 L'API est accessible sur `http://localhost:8080`.
 
@@ -370,7 +375,23 @@ spring:
       jdbc:
         schema-initialization:
           enabled: false                  # la table event_publication est créée par Flyway (V4)
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://127.0.0.1:5433/affiliatelink}
+    username: ${DB_USERNAME:postgres}
+    password: ${DB_PASSWORD}              # pas de valeur par défaut : secret
+
+jwt:
+  secret: ${JWT_SECRET}                   # jamais de valeur ici : variable d'environnement
+  access-expiration: ${JWT_ACCESS_EXPIRATION:15m}
+  refresh-expiration: ${JWT_REFRESH_EXPIRATION:7d}
+  refresh-purge-cron: ${JWT_REFRESH_PURGE_CRON:0 0 3 * * *}
+
+admin:
+  email: ${ADMIN_EMAIL:}                  # vide : aucun admin initial créé
+  password: ${ADMIN_PASSWORD:}
 ```
+
+Les variables `${…}` sont détaillées dans [Lancer le projet avec la sécurité](#lancer-le-projet-avec-la-sécurité).
 
 Pendant les tests, la base de `application.yml` n'est **jamais** utilisée : Testcontainers fournit un PostgreSQL 18 jetable, et Spring Boot ignore `docker-compose.yml` dans les tests.
 
@@ -791,54 +812,299 @@ La couverture affichée par SonarQube (91,8 %) diffère un peu de celle de JaCoC
 
 ## Sécurité
 
-### Installation
-Dépendances ajoutées : `spring-boot-starter-security`, `jjwt-api` / `jjwt-impl` / `jjwt-jackson`.
-Migrations : `V10` (mot de passe dans `profile_profiles`), `V11` (`profile_admins`),
-`V12` (`refresh_tokens`).
-1. Copier `.env.example` en `.env` et remplir les valeurs.
-2. Lancer `docker compose up -d` puis l'application.
-3. L'administrateur initial est créé au premier démarrage.
+> **En bref.** L'API est protégée par **Spring Security** et des **tokens JWT**, sans session côté serveur.
+> Un utilisateur se connecte avec son email et son mot de passe et reçoit deux tokens : un **access token** (15 min)
+> à envoyer avec chaque requête, et un **refresh token** (7 jours, à usage unique) qui permet d'en obtenir un nouveau.
+> Les droits sont vérifiés à deux niveaux : **le rôle** (`ADVERTISER`, `PUBLISHER`, `ADMIN`) et **la propriété**
+> (un advertiser ne modifie que ses propres offres et campagnes).
 
-### Variables d'environnement
-| Variable | Rôle | Exemple | Obligatoire |
+### Ce qui a été mis en place
+
+| Besoin | Solution |
+|---|---|
+| Prouver son identité | Connexion par email et mot de passe ; mots de passe hachés avec **BCrypt** |
+| Rester connecté sans session | **JWT** signé en HS256 (bibliothèque jjwt) ; API *stateless* |
+| Limiter l'impact d'un token volé | Access token de 15 min ; refresh token à usage unique, stocké haché ; si un ancien refresh token est réutilisé, toute la session est révoquée |
+| Limiter les actions selon le rôle | Règles par route (`SecurityConfig`) et par méthode (`@PreAuthorize`) |
+| Empêcher d'agir sur les données d'un autre | Contrôle de propriété côté serveur (`OfferSecurity`). Corrige la faille trouvée en recette : une offre pouvait être créée au nom d'une autre marque en changeant `advertiserId` ([OWASP API1:2023 – BOLA](https://owasp.org/API-Security/editions/2023/en/0xa1-broken-object-level-authorization/)) |
+| Des erreurs exploitables par un client | 401 et 403 au format **ProblemDetail** ([RFC 9457](https://www.rfc-editor.org/rfc/rfc9457)) |
+| Protéger les données personnelles | Aucun secret dans le dépôt ; ni mot de passe, ni token, ni email dans les logs (loi 09-08) |
+
+Ce que la sécurité a ajouté au projet :
+
+- **Dépendances** : `spring-boot-starter-security`, `jjwt-api`, `jjwt-impl`, `jjwt-jackson`.
+- **Migrations** : `V10` (mot de passe dans `profile_profiles`), `V11` (table `profile_refresh_tokens`), `V12` (table `profile_admins`).
+- **Code** : tout est dans `profile/internal/security`. Seuls `CurrentProfile(id, role)` et `Role` sont publics.
+
+### Lancer le projet avec la sécurité
+
+**1. Définir les variables d'environnement.** Spring Boot ne lit pas un fichier `.env` tout seul :
+`.env.example` sert de liste, mais les variables doivent être définies dans le terminal
+(ou dans la configuration d'exécution de l'IDE) avant de lancer l'application.
+
+| Variable | Rôle | Valeur par défaut | Obligatoire |
 |---|---|---|---|
-| `JWT_SECRET` | Clé de signature HS256 (≥ 256 bits) | `openssl rand -base64 32` | Oui |
-| `DB_USERNAME` / `DB_PASSWORD` | Accès PostgreSQL | — | Oui |
-| `ADMIN_EMAIL` / `ADMIN_PASSWORD` | Admin initial | — | Oui |
+| `JWT_SECRET` | Clé de signature des tokens, encodée en Base64, d'au moins 32 octets (256 bits) | — | Oui |
+| `DB_PASSWORD` | Mot de passe PostgreSQL (`admin` avec le `docker-compose.yml` fourni) | — | Oui |
+| `ADMIN_EMAIL` / `ADMIN_PASSWORD` | Administrateur créé au premier démarrage (mot de passe de 10 caractères minimum) | vides : aucun admin créé | Pour gérer les profils |
+| `DB_URL` | URL JDBC de la base | `jdbc:postgresql://127.0.0.1:5433/affiliatelink` | Non |
+| `DB_USERNAME` | Utilisateur PostgreSQL | `postgres` | Non |
+| `JWT_ACCESS_EXPIRATION` | Durée de vie de l'access token | `15m` | Non |
+| `JWT_REFRESH_EXPIRATION` | Durée de vie du refresh token | `7d` | Non |
+| `JWT_REFRESH_PURGE_CRON` | Purge des refresh tokens expirés | `0 0 3 * * *` (chaque nuit à 3 h) | Non |
 
+Générer une clé avec OpenSSL (Git Bash, macOS, Linux) :
+
+```bash
+openssl rand -base64 32
+```
+
+Ou avec PowerShell, sans OpenSSL :
+
+```powershell
+$b = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); [Convert]::ToBase64String($b)
+```
+
+**2. Lancer l'application** dans le même terminal.
+
+PowerShell :
+
+```powershell
+$env:JWT_SECRET = "<clé générée>"
+$env:DB_PASSWORD = "admin"
+$env:ADMIN_EMAIL = "admin@affiliatelink.local"
+$env:ADMIN_PASSWORD = "<au moins 10 caractères>"
+.\mvnw.cmd spring-boot:run
+```
+
+Bash :
+
+```bash
+export JWT_SECRET="<clé générée>" DB_PASSWORD=admin
+export ADMIN_EMAIL=admin@affiliatelink.local ADMIN_PASSWORD="<au moins 10 caractères>"
+./mvnw spring-boot:run
+```
+
+Au démarrage, le message `Admin initial créé (id=…)` confirme la création de l'administrateur.
+Si `JWT_SECRET` est absente ou trop courte, l'application refuse de démarrer : c'est voulu.
 Aucun secret n'est versionné : `.env` est dans `.gitignore`.
 
+### Premier parcours : de l'inscription à une requête protégée
+
+Les exemples utilisent `curl` (Git Bash, macOS ou Linux). Remplacez les valeurs entre `< >`.
+
+**1. Un advertiser s'inscrit** (route publique). Son profil est créé en `PENDING` : il ne peut pas encore se connecter.
+
+```bash
+curl -X POST http://localhost:8080/api/advertisers \
+  -H "Content-Type: application/json" \
+  -d '{"email":"contact@acme.ma","password":"motdepasse-solide","nomEntreprise":"Acme","secteur":"TECH"}'
+```
+
+**2. L'administrateur se connecte** et récupère son access token.
+
+```bash
+curl -X POST http://localhost:8080/api/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email":"admin@affiliatelink.local","password":"<ADMIN_PASSWORD>"}'
+```
+
+```json
+{ "accessToken": "eyJhbGciOiJIUzI1NiJ9...", "refreshToken": "...", "tokenType": "Bearer", "expiresIn": 900 }
+```
+
+**3. L'administrateur active le profil** (réponse `204`).
+
+```bash
+curl -X PATCH http://localhost:8080/api/admin/profiles/<id de l'advertiser>/status \
+  -H "Authorization: Bearer <accessToken de l'admin>" \
+  -H "Content-Type: application/json" \
+  -d '{"status":"ACTIVE"}'
+```
+
+**4. L'advertiser se connecte** (même requête qu'à l'étape 2, avec ses identifiants), puis appelle une route protégée.
+
+```bash
+curl http://localhost:8080/api/profiles/me \
+  -H "Authorization: Bearer <accessToken de l'advertiser>"
+```
+
+```json
+{ "id": 2, "email": "contact@acme.ma", "role": "ADVERTISER", "status": "ACTIVE", "createdAt": "..." }
+```
+
+**5. Quand l'access token expire** (réponse `401`), le client demande une nouvelle paire de tokens.
+L'ancien refresh token ne fonctionne plus après cet appel.
+
+```bash
+curl -X POST http://localhost:8080/api/auth/refresh \
+  -H "Content-Type: application/json" \
+  -d '{"refreshToken":"<refreshToken>"}'
+```
+
 ### Endpoints d'authentification
-| Méthode | Route | Accès | Réponse |
-|---|---|---|---|
-| POST | `/api/advertisers`, `/api/publishers` | Public | 201, profil PENDING |
-| POST | `/api/auth/login` | Public | 200 `{accessToken, refreshToken, expiresIn}` |
-| POST | `/api/auth/refresh` | Public | 200 nouvelle paire |
-| POST | `/api/auth/logout` | Authentifié | 204 |
 
-Exemple :
-    curl -H "Authorization: Bearer <accessToken>" http://localhost:8080/api/offres
-
-### Matrice des accès
-(reprendre la matrice route / rôle des user stories)
+| Méthode | Route | Accès | Corps | Réponse |
+|---|---|---|---|---|
+| POST | `/api/advertisers`, `/api/publishers` | Public | données d'inscription | `201`, profil `PENDING` |
+| POST | `/api/auth/login` | Public | `{email, password}` | `200` `{accessToken, refreshToken, tokenType, expiresIn}` |
+| POST | `/api/auth/refresh` | Public | `{refreshToken}` | `200` nouvelle paire ; l'ancien refresh token est révoqué |
+| POST | `/api/auth/logout` | Authentifié | `{refreshToken}` | `204` : révoque ce refresh token |
+| POST | `/api/auth/logout-all` | Authentifié | — | `204` : révoque tous les refresh tokens du profil |
 
 ### Durée des tokens
-- Access token : 15 min (JWT signé, contient `sub` et `role`, aucune donnée personnelle).
-- Refresh token : 7 jours, opaque, stocké haché, renouvelé à chaque usage (rotation).
-- Réutilisation d'un refresh token révoqué : tous les tokens du profil sont révoqués.
-Justification : 15 minutes limitent l'usage d'un access token volé, qui ne peut pas
-être révoqué. 7 jours évitent de redemander le mot de passe à un utilisateur actif.
-La rotation rend chaque refresh token à usage unique, ce qui permet de détecter un vol
-(RFC 9700 §4.14). Durées réglables par `jwt.access-expiration` et `jwt.refresh-expiration`.
 
-### Choix d'architecture
-La sécurité vit dans `profile/internal/security` ; seuls `CurrentProfile` et `Role` sont publics.
-Détails : [ADR-001](docs/adr-001-securite-dans-profile.md),
-[chaîne de filtres](docs/chaine-de-filtres.png).
+- **Access token : 15 min.** JWT signé qui contient l'id du profil (`sub`), son rôle et ses dates (`iat`, `exp`). Aucune donnée personnelle : le contenu d'un JWT est lisible sans la clé.
+- **Refresh token : 7 jours.** Valeur opaque, stockée hachée en base, remplacée à chaque usage (rotation).
+- **Réutilisation d'un refresh token déjà utilisé** : tous les tokens du profil sont révoqués.
 
-### 401 ou 403
-- 401 : identité inconnue (token absent, expiré ou invalide).
-- 403 : identité connue, droits insuffisants (rôle ou propriété).
+Pourquoi ces durées : 15 minutes limitent l'usage d'un access token volé, qui ne peut pas être révoqué.
+7 jours évitent de redemander le mot de passe à un utilisateur actif. La rotation rend chaque refresh token
+à usage unique, ce qui permet de détecter un vol ([RFC 9700 §4.14](https://datatracker.ietf.org/doc/html/rfc9700#section-4.14)).
+
+### Comment une requête est vérifiée : la chaîne de filtres
+
+Chaque requête traverse une suite de filtres avant d'atteindre le contrôleur.
+Le `JwtAuthenticationFilter` établit **qui** fait la requête ; l'`AuthorizationFilter` et `@PreAuthorize` décident **si elle en a le droit**.
+
+![Chaîne de filtres Spring Security d'AffiliateLink](docs/chaine-de-filtres.png)
+
+1. Le **`JwtAuthenticationFilter`** lit l'en-tête `Authorization: Bearer <token>`, vérifie la signature et l'expiration, puis place le profil (`CurrentProfile(id, role)`) dans le `SecurityContext`. Il ne répond jamais lui-même : si le token est absent ou invalide, la requête continue en anonyme.
+2. L'**`AuthorizationFilter`** applique les règles par route de `SecurityConfig`. En cas de refus, il lève une exception que l'**`ExceptionTranslationFilter`**, placé juste avant lui, transforme en `401` (anonyme) ou en `403` (connecté, mais sans le droit).
+3. Dans le contrôleur, **`@PreAuthorize`** vérifie le rôle et la propriété. Un refus devient un `403` via `GlobalExceptionHandler`.
+
+Ordre réel des filtres, tel que Spring Security l'affiche au démarrage :
+
+| # | Filtre | Rôle dans AffiliateLink |
+|---|---|---|
+| 1 | `DisableEncodeUrlFilter` | N'écrit jamais d'identifiant de session dans les URL |
+| 2 | `WebAsyncManagerIntegrationFilter` | Transmet le contexte de sécurité aux traitements asynchrones |
+| 3 | `SecurityContextHolderFilter` | Prépare un `SecurityContext` vide pour la requête (rien n'est gardé entre deux requêtes) |
+| 4 | `HeaderWriterFilter` | Ajoute les en-têtes de sécurité (`X-Content-Type-Options`, `Cache-Control`…) |
+| 5 | `LogoutFilter` | Déconnexion par défaut sur `/logout`, non utilisée : la déconnexion passe par `/api/auth/logout` |
+| 6 | **`JwtAuthenticationFilter`** | **Notre filtre** : lit le Bearer et remplit le `SecurityContext` |
+| 7 | `RequestCacheAwareFilter` | Sans effet ici (pas de session) |
+| 8 | `SecurityContextHolderAwareRequestFilter` | Expose l'utilisateur via l'API Servlet (`request.isUserInRole()`…) |
+| 9 | `AnonymousAuthenticationFilter` | Si personne n'est authentifié, marque la requête comme anonyme |
+| 10 | `SessionManagementFilter` | Applique la politique `STATELESS` |
+| 11 | `ExceptionTranslationFilter` | Transforme un refus en `401` (`ProblemDetailAuthenticationEntryPoint`) ou `403` (`ProblemDetailAccessDeniedHandler`) |
+| 12 | `AuthorizationFilter` | Applique les règles `authorizeHttpRequests` de `SecurityConfig` |
+
+`CsrfFilter`, `BasicAuthenticationFilter` et `UsernamePasswordAuthenticationFilter` n'apparaissent pas : ils sont désactivés dans `SecurityConfig`
+(API sans cookie ni formulaire de connexion). Le filtre JWT est ajouté avec `addFilterBefore(…, UsernamePasswordAuthenticationFilter.class)` :
+il prend donc la place qu'aurait occupée ce filtre, juste après le `LogoutFilter`.
+
+Pour afficher cette liste au démarrage : `logging.level.org.springframework.security.web.DefaultSecurityFilterChain=DEBUG`.
+
+### Qui a le droit de faire quoi
+
+| Méthode | Route | Qui | Vérifié par |
+|---|---|---|---|
+| POST | `/api/auth/login`, `/api/auth/refresh` | Public | `permitAll()` dans `SecurityConfig` |
+| POST | `/api/advertisers`, `/api/publishers` | Public (inscription) | `permitAll()` dans `SecurityConfig` |
+| POST | `/api/auth/logout`, `/api/auth/logout-all` | Connecté | `anyRequest().authenticated()` |
+| GET | `/api/profiles/me` | Connecté | `@PreAuthorize("isAuthenticated()")` |
+| GET | `/api/advertisers`, `/api/publishers` | ADMIN | `@PreAuthorize("hasRole('ADMIN')")` |
+| GET | `/api/advertisers/{id}`, `/api/publishers/{id}` | ADMIN, ou le profil lui-même | `@PreAuthorize("hasRole('ADMIN') or #id == principal.id()")` |
+| PATCH | `/api/admin/profiles/{id}/status` | ADMIN | Règle d'URL `/api/admin/**` dans `SecurityConfig` |
+| POST | `/api/offres` | ADVERTISER (l'offre lui est rattachée d'après son token) | `@PreAuthorize("hasRole('ADVERTISER')")` |
+| PUT | `/api/offres/{id}` | ADMIN, ou l'advertiser propriétaire | `@offerSecurity.isOfferOwner` |
+| GET | `/api/offres`, `/api/offres/{id}` | Connecté | `@PreAuthorize("isAuthenticated()")` |
+| POST | `/api/offres/{offerId}/campaigns` | ADVERTISER propriétaire de l'offre | `@offerSecurity.isOfferOwner` |
+| PATCH | `/api/campaigns/{id}/status` | ADMIN, ou l'advertiser propriétaire | `@offerSecurity.isCampaignOwner` |
+| GET | `/api/campaigns` | Connecté ; un advertiser ne voit que ses propres campagnes | `@PreAuthorize` + filtre dans `CampaignServiceImpl` |
+
+Deux règles s'appliquent partout :
+
+- **L'identifiant du propriétaire vient toujours du token**, jamais du corps de la requête : c'est la correction de la faille de recette.
+- **404 ou 403** : une ressource inexistante renvoie `404` ; une ressource qui appartient à quelqu'un d'autre renvoie `403`.
+
+### Erreurs 401 et 403
+
+`401` signifie « je ne sais pas qui vous êtes » ; `403` signifie « je sais qui vous êtes, mais vous n'avez pas ce droit ».
+
+| Situation | Statut | `detail` |
+|---|---|---|
+| Pas de token, token expiré, falsifié ou mal formé | `401` | Authentification refusée |
+| Email inconnu ou mot de passe incorrect (même message dans les deux cas, pour ne pas révéler si un email existe) | `401` | Authentification refusée |
+| Refresh token inconnu, expiré ou déjà utilisé | `401` | Authentification refusée |
+| Connexion d'un profil `PENDING` ou `SUSPENDED` | `403` | Profil non actif |
+| Connecté, mais rôle ou propriété insuffisants | `403` | Accès refusé |
+
+Toutes ces erreurs ont le même format, qu'elles viennent de la chaîne de filtres ou d'un contrôleur :
+
+```json
+{
+  "type": "about:blank",
+  "title": "Forbidden",
+  "status": 403,
+  "detail": "Accès refusé"
+}
+```
+
+### Pourquoi la sécurité est dans le module `profile`
+
+Résumé de la décision d'architecture. Version complète : [ADR-001](docs/adr-001-securite-dans-profile.md).
+
+**Contexte.** L'API était ouverte : un testeur a publié une offre au nom d'une autre marque en changeant `advertiserId`,
+et n'importe qui pouvait suspendre un profil. Il fallait ajouter une authentification JWT et des autorisations
+par rôle et par propriété, sans casser les règles de Spring Modulith. `Profile` contenait déjà l'`email` (unique) et le `status`.
+
+**Décision.**
+
+- Pas de modèle `User` séparé : le mot de passe (BCrypt) est ajouté à `Profile`, et le rôle vient de `getRole()` (Advertiser, Publisher, Admin).
+- L'administrateur est un profil comme les autres : `Admin extends Profile`.
+- Toute la sécurité est dans `profile/internal/security`, invisible des autres modules.
+- Seuls `CurrentProfile(id, role)` et `Role` sont publics.
+- Le module `offer` lit l'utilisateur courant avec `@AuthenticationPrincipal` et vérifie lui-même la propriété de ses données (`OfferSecurity`).
+
+**Alternatives étudiées.**
+
+| Option | Avantages | Inconvénients | Verdict |
+|---|---|---|---|
+| Sécurité dans `profile` | Le profil possède déjà l'email, le statut et le mot de passe ; tout reste dans `internal` ; aucun nouveau module | `profile` porte plus de responsabilités | **Retenue** |
+| Module `security` séparé | Séparation nette entre le métier et la sécurité | Il devrait lire l'entité `Profile`, qui est interne : il faudrait l'exposer ou dupliquer les données | Rejetée |
+| Sécurité dans `common` | Accessible depuis tous les modules | `common` devrait connaître `Profile`, alors que `profile` dépend déjà de `common` : cycle `profile → common → profile`, interdit par Spring Modulith | Rejetée |
+
+**Conséquences.**
+
+- *Positives* : un seul endroit à lire pour comprendre la sécurité ; une API publique minimale (`CurrentProfile`, `Role`) ; chaque module garde ses propres règles de propriété ; la vérification des modules (`ModularityTest`) reste valide.
+- *Négatives (limites assumées)* : un access token ne peut pas être révoqué avant son expiration, 15 minutes au plus (voir [Limites connues](#limites-connues)).
+- *Évolution possible* : si l'application est découpée en plusieurs services, confier l'émission des tokens à un serveur d'autorisation et transformer chaque service en *resource server* OAuth2.
+
+### Ajouter une route protégée
+
+Pour un développeur qui reprend le projet :
+
+1. **Par défaut, une nouvelle route exige un access token valide** (`anyRequest().authenticated()`). Rien à faire pour une route « connecté seulement ».
+2. **Route publique** : l'ajouter aux `permitAll()` de `SecurityConfig`. À réserver à l'inscription et à la connexion.
+3. **Réserver à un rôle** : `@PreAuthorize("hasRole('ADMIN')")` sur la méthode du contrôleur.
+4. **Réserver au propriétaire** : ajouter une méthode au bean de sécurité du module (modèle : `OfferSecurity`) et l'appeler depuis `@PreAuthorize`. La méthode renvoie `false` si l'utilisateur est absent (*fail closed*).
+5. **Connaître l'utilisateur courant** : paramètre `@AuthenticationPrincipal CurrentProfile current`. Ne jamais lire l'identifiant du propriétaire dans le corps de la requête.
+6. **Depuis un autre module**, n'utiliser que `com.affiliateLink.profile.CurrentProfile` et `Role`, jamais une classe de `profile.internal`.
+7. **Tester au moins trois cas** : sans token (`401`), avec le token d'un autre utilisateur (`403`), avec le token du propriétaire (`200`). Modèle : `ProfileByIdAccessIT`.
+
+Exemple tiré de `OfferController` :
+
+```java
+@PutMapping("/{id}")
+@PreAuthorize("hasRole('ADMIN') or @offerSecurity.isOfferOwner(#id, principal)")
+public OfferResponse update(@PathVariable Long id, @Valid @RequestBody OfferUpdateRequest request) {
+    return offerService.update(id, request);
+}
+```
+
+### Tests de sécurité
+
+| Ce qui est vérifié | Classes de test |
+|---|---|
+| Règles par route (`401` / `403`) | `SecurityRulesIT` |
+| Filtre JWT | `JwtAuthenticationFilterTest` |
+| Connexion, renouvellement, déconnexion | `AuthControllerIT`, `AuthServiceTest`, `RefreshFlowIT`, `AdminLoginIT` |
+| Rôles et propriété | `AdvertiserAccessIT`, `PublisherAccessIT`, `ProfileByIdAccessIT`, `ProfileListAccessIT`, `OfferOwnershipIT`, `OfferReadAccessIT`, `CampaignListFilteringIT` |
+| Non-régression de la faille de recette | `OfferOwnershipRegressionIT` |
+| Suspension d'un profil | `AdvertiserSuspensionIT` |
+| Consultation de son propre profil | `MeIT` |
 
 ## Limites connues
 

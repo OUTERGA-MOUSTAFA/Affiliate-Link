@@ -1,0 +1,7 @@
+# Profil dev : SPRING_PROFILES_ACTIVE=dev
+# Tout voir pour comprendre ; jamais de TRACE sur org.hibernate.orm.jdbc.bind (valeurs : emails, hash).
+logging:
+  level:
+    com.affiliateLink: DEBUG
+    org.springframework.security: DEBUG   # décisions de la chaîne de filtres (401 / 403)
+    org.hibernate.SQL: DEBUG              # requêtes avec des ?, sans les valeurs

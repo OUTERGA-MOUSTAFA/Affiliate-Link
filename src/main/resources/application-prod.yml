@@ -1,0 +1,16 @@
+# Profil prod : SPRING_PROFILES_ACTIVE=prod
+# Peu de bruit, rien de sensible, fichier archivé.
+logging:
+  level:
+    root: INFO
+    com.affiliateLink: INFO
+    org.springframework.security: WARN
+    org.hibernate: WARN
+  file:
+    name: logs/affiliatelink.log          # active l'écriture fichier (en plus de la console)
+  logback:
+    rollingpolicy:
+      file-name-pattern: logs/archived/affiliatelink.%d{yyyy-MM-dd}.%i.log.gz
+      max-file-size: 10MB
+      max-history: 30                     # jours conservés
+      total-size-cap: 1GB

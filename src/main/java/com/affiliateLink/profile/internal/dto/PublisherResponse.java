@@ -21,4 +21,10 @@ public record PublisherResponse(Long id,
                 p.getId(), p.getEmail(), p.getStatus(), p.getCreatedAt(),
                 p.getFirstName(), p.getLastName(), p.getNiche(), p.getBio(), p.getCountry());
     }
+
+        /** L'email est renvoyé en JSON au propriétaire, mais jamais écrit dans un log. */
+    @Override
+    public String toString() {
+        return "PublisherResponse[id=" + id + ", status=" + status + "]";   // adapter le nom
+    }
 }
