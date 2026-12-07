@@ -57,7 +57,7 @@ class LogNotificationSenderTest {
 
         assertThat(infoLines).hasSize(1);
         assertThat(infoLines.get(0).getFormattedMessage())
-                .contains("Stop sharing links of Acme")
+                .doesNotContain("Acme")
                 .contains("2 publisher(s)");
     }
 

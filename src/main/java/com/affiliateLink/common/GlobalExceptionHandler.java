@@ -5,6 +5,7 @@ import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -40,9 +41,12 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(DataIntegrityViolationException.class)
     ProblemDetail handleIntegrity(DataIntegrityViolationException ex) {
-        // le détail technique (nom de contrainte...) reste dans les logs, jamais chez
-        // le client
-        log.warn("Data integrity violation: {}", ex.getMostSpecificCause().getMessage());
+        // seulement le nom de la contrainte : le message PostgreSQL contient les valeurs (ex. l'email)
+        // ConstraintViolationException dyale  Hibernate pas annotation
+        String constraint = (ex.getCause() instanceof ConstraintViolationException cve)// kaydir check l same type o kayrje3 variable men same type
+                ? cve.getConstraintName()
+                : ex.getMostSpecificCause().getClass().getSimpleName();
+        log.warn("Data integrity violation: {}", constraint);
         return problem(HttpStatus.CONFLICT, "The operation conflicts with existing data");
     }
 
