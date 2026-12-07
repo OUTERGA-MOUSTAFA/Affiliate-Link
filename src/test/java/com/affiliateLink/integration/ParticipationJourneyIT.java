@@ -45,7 +45,6 @@ class ParticipationJourneyIT extends AbstractIntegrationTest {
                 .andReturn().getResponse().getContentAsString();
 
         String code = JsonPath.read(json, "$.code");
-        join(cremeSolaire, amine); // ne doit rien changer (vérifié en 1.2 #2), ici seul le lien compte
         assertThat((String) JsonPath.read(json, "$.link")).endsWith("/r/" + code);
     }
 
