@@ -9,5 +9,5 @@ import com.affiliateLink.profile.internal.entity.Publisher;
 
 public interface PublisherRepository extends JpaRepository <Publisher, Long>{
         List<Publisher> findByStatus(ProfileStatus status);
-
+        boolean existsByIdAndStatus(Long id, ProfileStatus status);
 }

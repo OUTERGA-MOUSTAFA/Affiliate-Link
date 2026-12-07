@@ -19,6 +19,7 @@ public class ProfileApiImpl implements ProfileApi {
 
     private final AdvertiserRepository advertiserRepository;
     private final PublisherRepository publisherRepository;
+
     public ProfileApiImpl(AdvertiserRepository advertiserRepository, PublisherRepository publisherRepository) {
         this.advertiserRepository = advertiserRepository;
         this.publisherRepository = publisherRepository;
@@ -43,5 +44,10 @@ public class ProfileApiImpl implements ProfileApi {
     public List<String> getActivePublisherEmails() {
 
         return publisherRepository.findByStatus(ProfileStatus.ACTIVE).stream().map(Profile::getEmail).toList();
+    }
+
+    @Override
+    public boolean isActivePublisher(Long id) {
+        return publisherRepository.existsByIdAndStatus(id, ProfileStatus.ACTIVE);
     }
 }

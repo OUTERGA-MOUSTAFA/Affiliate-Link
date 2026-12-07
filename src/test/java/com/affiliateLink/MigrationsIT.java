@@ -14,7 +14,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.context.annotation.Import;
-
+ 
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceException;
 
@@ -32,7 +32,7 @@ class MigrationsIT {
         List<String> versions = strings(
                 "SELECT version FROM flyway_schema_history WHERE success = true ORDER BY installed_rank");
 
-        assertThat(versions).contains("1", "2", "3", "4", "5", "6", "7", "8");   // ajoute les suivantes ici
+                assertThat(versions).contains("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13");   // ajoute les suivantes ici
         assertThat(strings("SELECT CAST(COUNT(*) AS varchar) FROM flyway_schema_history WHERE success = false"))
                 .containsExactly("0");
     }
@@ -41,7 +41,7 @@ class MigrationsIT {
     void everyExpectedTableExists() {
         assertThat(strings("SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'"))
                 .contains("profile_profiles", "profile_publishers", "profile_advertisers", "event_publication",
-                        "offer_offers", "offer_campaigns", "offer_tags", "offer_offer_tags");
+                        "offer_offers", "offer_campaigns", "offer_tags", "offer_offer_tags", "affiliate_participations");
     }
 
     // ---------- offer_campaigns : contraintes CHECK ----------
@@ -196,5 +196,55 @@ class MigrationsIT {
     private long count(String sql) {
         em.flush();
         return ((Number) em.createNativeQuery(sql).getSingleResult()).longValue();
+    }
+
+
+        // ---------- affiliate_participations : contraintes UNIQUE ----------
+
+    @Test
+    void aPublisherJoinsTheSameCampaignOnlyOnce() {
+        insertParticipation(1L, 10L, "aB3dE5gH7j");
+
+        assertThatThrownBy(() -> insertParticipation(1L, 10L, "zY9xW7vU5t"))
+                .isInstanceOf(PersistenceException.class)
+                .rootCause().hasMessageContaining("uk_affiliate_participations_campaign_publisher");
+    }
+
+    @Test
+    void twoParticipationsCannotShareTheSameCode() {
+        insertParticipation(1L, 10L, "aB3dE5gH7j");
+
+        assertThatThrownBy(() -> insertParticipation(2L, 20L, "aB3dE5gH7j"))
+                .isInstanceOf(PersistenceException.class)
+                .rootCause().hasMessageContaining("uk_affiliate_participations_code");
+    }
+
+    @Test
+    void aPublisherCanJoinSeveralCampaignsAndACampaignHasSeveralPublishers() {
+        assertThatCode(() -> {
+            insertParticipation(1L, 10L, "aB3dE5gH7j");
+            insertParticipation(2L, 10L, "cD4eF6hI8k");
+            insertParticipation(1L, 20L, "eF5gH7jK9m");
+        }).doesNotThrowAnyException();
+    }
+
+    @Test
+    void aNewParticipationIsActiveAndDated() {
+        insertParticipation(1L, 10L, "aB3dE5gH7j");
+
+        Object[] row = (Object[]) em.createNativeQuery(
+                "SELECT active, created_at FROM affiliate_participations WHERE code = 'aB3dE5gH7j'")
+                .getSingleResult();
+        assertThat(row[0]).isEqualTo(true);
+        assertThat(row[1]).isNotNull();
+    }
+
+    private void insertParticipation(long campaignId, long publisherId, String code) {
+        em.createNativeQuery(
+                "INSERT INTO affiliate_participations (campaign_id, publisher_id, code) VALUES (?, ?, ?)")
+                .setParameter(1, campaignId)
+                .setParameter(2, publisherId)
+                .setParameter(3, code)
+                .executeUpdate();
     }
 }
