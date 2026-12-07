@@ -3,8 +3,13 @@ package com.affiliateLink.integration;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static com.affiliateLink.ProblemDetailMatchers.detail;
+import static com.affiliateLink.ProblemDetailMatchers.noInternalDetails;
+import static com.affiliateLink.ProblemDetailMatchers.problem;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import com.jayway.jsonpath.JsonPath;
 import org.assertj.core.api.Assertions;
@@ -73,7 +78,10 @@ class AdvertiserRegistrationIT extends AbstractIntegrationTest {
     void anEmailAlreadyUsedByAPublisherCannotRegisterAnAdvertiser() throws Exception {
         createPublisher("shared@example.com");
 
-        postAdvertiser("shared@example.com", "Acme").andExpect(status().isConflict());
+        postAdvertiser("shared@example.com", "Acme")
+                .andExpect(problem(HttpStatus.CONFLICT))
+                .andExpect(detail("Un compte existe déjà avec cet email"))
+                .andExpect(noInternalDetails("shared@example.com"));
 
         Assertions.assertThat(count("SELECT COUNT(*) FROM profile_advertisers")).isZero();
     }

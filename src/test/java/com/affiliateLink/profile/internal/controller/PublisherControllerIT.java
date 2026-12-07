@@ -1,5 +1,6 @@
 package com.affiliateLink.profile.internal.controller;
 
+import static com.affiliateLink.ProblemDetailMatchers.detail;
 import static com.affiliateLink.ProblemDetailMatchers.detailContains;
 import static com.affiliateLink.ProblemDetailMatchers.problem;
 import static org.mockito.ArgumentMatchers.any;
@@ -26,6 +27,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import com.affiliateLink.common.DuplicateEmailException;
 import com.affiliateLink.common.ResourceNotFoundException;
 import com.affiliateLink.common.Niche;
+import com.affiliateLink.profile.internal.dto.AdvertiserCreateRequest;
 import com.affiliateLink.profile.internal.dto.PublisherCreateRequest;
 import com.affiliateLink.profile.internal.entity.Publisher;
 import com.affiliateLink.profile.internal.service.PublisherService;
@@ -88,14 +90,14 @@ class PublisherControllerIT {
         verifyNoInteractions(publisherService);
     }
 
-    @Test
+   @Test
     void createWithAnEmailAlreadyUsedReturns409() throws Exception {
         when(publisherService.create(any(PublisherCreateRequest.class)))
-                .thenThrow(new DuplicateEmailException("Un compte existe déjà avec l'email : sara@example.com"));
+                .thenThrow(new DuplicateEmailException());
 
         mockMvc.perform(post("/api/publishers").contentType(MediaType.APPLICATION_JSON).content(VALID_BODY))
                 .andExpect(problem(HttpStatus.CONFLICT))
-                .andExpect(detailContains("sara@example.com"));
+                .andExpect(detail("Un compte existe déjà avec cet email"));
     }
 
     @Test

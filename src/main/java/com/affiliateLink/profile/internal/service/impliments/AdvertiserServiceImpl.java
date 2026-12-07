@@ -39,8 +39,7 @@ private final PasswordEncoder passwordEncoder;
 
         if (profileRepository.existsByEmail(request.email())) {
             log.warn("Advertiser creation refused: email already used");
-            throw new DuplicateEmailException("Un compte existe déjà avec cet email");
-            // throw new DuplicateEmailException("Un compte existe déjà avec l'email : " + request.email());
+            throw new DuplicateEmailException();
         }
 
         Advertiser advertiser = new Advertiser(
