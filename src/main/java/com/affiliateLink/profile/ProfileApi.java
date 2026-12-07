@@ -12,6 +12,15 @@ public interface ProfileApi {
         return getAdvertiser(id).map(AdvertiserInfo::active).orElse(false);
     }
 
-    List<String> getActivePublisherEmails(); 
-    // findCredentialsByEmail(email)
+    List<String> getActivePublisherEmails(); // findCredentialsByEmail(email)
+    
+
+    // true si un publisher existe avec cet id et est ACTIVE ; false sinon (inexistant, PENDING, SUSPENDED, ou pas un publisher)
+    //  
+    //  Indique si l'identifiant désigne un publisher au statut ACTIVE.
+    // 
+    //  return false si le profil n'existe pas, n'est pas un publisher,
+    //   ou est PENDING ou SUSPENDED
+    //  
+    boolean isActivePublisher(Long id);
 }
