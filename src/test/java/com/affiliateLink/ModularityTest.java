@@ -16,10 +16,11 @@ class ModularityTest {
     }
 
     @Test
-    void theThreeExpectedModulesAreDetected() {
+    void theExpectedModulesAreDetected() {
         assertThat(modules.getModuleByName("common")).isPresent();
         assertThat(modules.getModuleByName("profile")).isPresent();
         assertThat(modules.getModuleByName("offer")).isPresent();
+        assertThat(modules.getModuleByName("affiliate")).isPresent();
     }
 
     @Test
