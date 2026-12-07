@@ -13,4 +13,10 @@ public record MeResponse(Long id, String email, Role role, ProfileStatus status,
         return new MeResponse(profile.getId(), profile.getEmail(), profile.getRole(),
                 profile.getStatus(), profile.getCreatedAt());
     }
+
+    // L'email est renvoyé en JSON au propriétaire, mais jamais écrit dans un log.
+    @Override
+    public String toString() {
+        return "MeResponce[id=" + id + ", status=" + status + "]";   // adapter le nom
+    }
 }
