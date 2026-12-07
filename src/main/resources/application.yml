@@ -40,3 +40,9 @@ jwt:
 admin:
   email: ${ADMIN_EMAIL:}         # vide par défaut : aucun admin créé
   password: ${ADMIN_PASSWORD:}   # jamais de valeur ici
+
+# Logs par défaut (aucun profil : tests, CI) : INFO, console uniquement
+logging:
+  level:
+    root: INFO
+    com.affiliateLink: INFO

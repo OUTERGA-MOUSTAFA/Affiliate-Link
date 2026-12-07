@@ -9,7 +9,7 @@ import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.Configuration;
 
-/** Les niveaux de log dépendent du profil (logback-spring.xml). */
+/** Les niveaux de log dépendent du profil (application-{profil}.yml). */
 class LoggingProfilesTest {
 
     @Configuration
