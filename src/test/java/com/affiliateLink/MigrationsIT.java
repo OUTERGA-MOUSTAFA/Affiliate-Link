@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -32,7 +33,7 @@ class MigrationsIT {
         List<String> versions = strings(
                 "SELECT version FROM flyway_schema_history WHERE success = true ORDER BY installed_rank");
 
-                assertThat(versions).contains("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13");   // ajoute les suivantes ici
+                assertThat(versions).contains("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14");   // ajoute les suivantes ici
         assertThat(strings("SELECT CAST(COUNT(*) AS varchar) FROM flyway_schema_history WHERE success = false"))
                 .containsExactly("0");
     }
@@ -41,7 +42,7 @@ class MigrationsIT {
     void everyExpectedTableExists() {
         assertThat(strings("SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'"))
                 .contains("profile_profiles", "profile_publishers", "profile_advertisers", "event_publication",
-                        "offer_offers", "offer_campaigns", "offer_tags", "offer_offer_tags", "affiliate_participations");
+                        "offer_offers", "offer_campaigns", "offer_tags", "offer_offer_tags", "affiliate_participations", "affiliate_clicks");
     }
 
     // ---------- offer_campaigns : contraintes CHECK ----------
@@ -246,5 +247,39 @@ class MigrationsIT {
                 .setParameter(2, publisherId)
                 .setParameter(3, code)
                 .executeUpdate();
+    }
+
+        // ---------- affiliate_clicks ----------
+
+    @Test
+    void aClickMustBelongToAnExistingParticipation() {
+        assertThatThrownBy(() -> insertClick(999_999L, true))
+                .isInstanceOf(PersistenceException.class)
+                .rootCause().hasMessageContaining("fk_affiliate_clicks_participation");
+    }
+
+    @Test
+    void aClickIsSavedWithItsUuidAndADate() {
+        insertParticipation(1L, 10L, "aB3dE5gH7j");
+        Long participationId = ((Number) em.createNativeQuery(
+                "SELECT id FROM affiliate_participations WHERE code = 'aB3dE5gH7j'").getSingleResult()).longValue();
+
+        UUID id = insertClick(participationId, false);
+
+        Object createdAt = em.createNativeQuery("SELECT created_at FROM affiliate_clicks WHERE id = ?")
+                .setParameter(1, id).getSingleResult();
+        assertThat(createdAt).isNotNull();
+    }
+
+    private UUID insertClick(long participationId, boolean billable) {
+        UUID id = UUID.randomUUID();
+        em.createNativeQuery(
+                "INSERT INTO affiliate_clicks (id, participation_id, ip_hash, billable) VALUES (?, ?, ?, ?)")
+                .setParameter(1, id)
+                .setParameter(2, participationId)
+                .setParameter(3, "a".repeat(64))
+                .setParameter(4, billable)
+                .executeUpdate();
+        return id;
     }
 }
