@@ -127,6 +127,8 @@ abstract class AbstractIntegrationTest {
                          RESTART IDENTITY CASCADE""");
     }
 
+    
+    
     @Autowired
     private ProfileRepository profileRepository;
     @Autowired
@@ -267,5 +269,19 @@ abstract class AbstractIntegrationTest {
         return jdbcTemplate.queryForObject(
                 "SELECT code FROM affiliate_participations WHERE campaign_id = ? AND publisher_id = ?",
                 String.class, campaignId, publisherId);
+    }
+
+        /** Le publisher rejoint la campagne ; renvoie son code d'affiliation. */
+    protected String joinAndGetCode(long campaignId, long publisherId) throws Exception {
+        String json = join(campaignId, publisherId).andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        return JsonPath.read(json, "$.code");
+    }
+    // ---------- helpers ----------
+
+    protected  long participationsOf(long campaignId, long publisherId) {
+        return jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM affiliate_participations WHERE campaign_id = ? AND publisher_id = ?",
+                Long.class, campaignId, publisherId);
     }
 }

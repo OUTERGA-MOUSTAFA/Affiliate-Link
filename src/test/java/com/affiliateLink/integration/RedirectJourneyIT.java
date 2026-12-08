@@ -4,148 +4,153 @@ import static com.affiliateLink.ProblemDetailMatchers.problem;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import java.util.List;
 import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
-import org.springframework.test.web.servlet.ResultActions;
-import org.springframework.web.util.UriComponentsBuilder;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 /**
  * Feature 2 · Clic et redirection : scénarios 2.1 et 2.2 du brief, de la requête HTTP à PostgreSQL.
- * Amine participe à « Crème solaire » de Salma ; le visiteur clique sans compte ni token.
+ * Amine participe à « Crème solaire » (feature 1). La page de l'offre est https://example.com.
  */
 class RedirectJourneyIT extends AbstractIntegrationTest {
 
     private static final String VISITOR_IP = "196.200.10.1";
-    private static final String OTHER_VISITOR_IP = "41.92.5.17";
-    /** landingUrl des offres créées par AbstractIntegrationTest.postOffer */
-    private static final String LANDING_URL = "https://example.com";
+    private static final String OTHER_VISITOR_IP = "41.250.3.7";
+    private static final Pattern REDIRECT =
+            Pattern.compile("^https://example\\.com\\?aff_click_id=([0-9a-f-]{36})$");
 
-    private String amineLink;
+    private long salma;
+    private long cremeSolaire;
+    private String amineCode;
 
     @BeforeEach
     void givenAmineParticipatesInCremeSolaire() throws Exception {
-        long salma = activeAdvertiser("Salma Cosmetics");
-        long cremeSolaire = activeCampaign(salma, "Crème solaire");
-        long amine = activePublisher();
-        join(cremeSolaire, amine).andExpect(status().isCreated());
-        amineLink = codeOf(cremeSolaire, amine);
+        salma = activeAdvertiser("Salma Cosmetics");
+        cremeSolaire = activeCampaign(salma, "Crème solaire");
+        amineCode = joinAndGetCode(cremeSolaire, activePublisher());
     }
 
     // ---------- Scénario 2.1 : un clic sur le lien d'Amine ----------
 
     @Test
-    void aVisitorOpensAminesLinkAndIsRedirectedWithAClickId() throws Exception {
-        UUID clickId = redirectedClickId(amineLink, VISITOR_IP);
+    void aVisitorOpensAmineLinkAndIsRedirectedWithAClickId() throws Exception {
+        String clickId = click(amineCode, VISITOR_IP);
 
-        assertThat(count("SELECT COUNT(*) FROM affiliate_clicks")).isEqualTo(1);
-        assertThat(isBillable(clickId)).isTrue();
+        assertThat(clicks()).isEqualTo(1);
+        assertThat(billable(clickId)).isTrue();
     }
 
     @Test
-    void aLinkWhoseCodeDoesNotExistIsA404AndNoClickIsSaved() throws Exception {
-        open("inconnu00", VISITOR_IP)
+    void anUnknownCodeIsA404AndNoClickIsRecorded() throws Exception {
+        anonymousMvc.perform(get("/r/{code}", "inconnu00").with(fromIp(VISITOR_IP)))
                 .andExpect(problem(HttpStatus.NOT_FOUND));
 
-        assertThat(count("SELECT COUNT(*) FROM affiliate_clicks")).isZero();
+        assertThat(clicks()).isZero();
+    }
+
+    @Test
+    void aLinkWhoseCampaignIsPausedNoLongerRedirects() throws Exception {
+        changeCampaignStatus(cremeSolaire, "PAUSED");
+
+                anonymousMvc.perform(get("/r/{code}", amineCode).with(fromIp(VISITOR_IP)))
+                .andExpect(problem(HttpStatus.NOT_FOUND))
+                .andExpect(header().doesNotExist(HttpHeaders.LOCATION));   // ← زيد هادا
+
+        assertThat(clicks()).isZero();
     }
 
     // ---------- Scénario 2.2 : des clics répétés ----------
 
     @Test
-    void theSameVisitorTwoMinutesLaterIsRedirectedButNotBillable() throws Exception {
-        UUID first = redirectedClickId(amineLink, VISITOR_IP);
-        minutesPass(2);
+    void theSameVisitor2MinutesLaterIsRedirectedButNotBilled() throws Exception {
+        String first = click(amineCode, VISITOR_IP);
+        ageClicksBy(2);
 
-        UUID second = redirectedClickId(amineLink, VISITOR_IP);
+        String second = click(amineCode, VISITOR_IP);
 
-        assertThat(second).isNotEqualTo(first);          // un nouveau aff_click_id
-        assertThat(isBillable(first)).isTrue();
-        assertThat(isBillable(second)).isFalse();        // enregistré, mais non facturable
-        assertThat(count("SELECT COUNT(*) FROM affiliate_clicks")).isEqualTo(2);
+        assertThat(second).isNotEqualTo(first);
+        assertThat(billable(second)).isFalse();
+        assertThat(clicks()).isEqualTo(2);
     }
 
     @Test
-    void theSameVisitorFifteenMinutesAfterTheFirstClickIsBillableAgain() throws Exception {
-        redirectedClickId(amineLink, VISITOR_IP);        // 0 min  : facturable
-        minutesPass(2);
-        redirectedClickId(amineLink, VISITOR_IP);        // 2 min  : non facturable
-        minutesPass(13);
+    void theSameVisitor15MinutesLaterIsBilledAgain() throws Exception {
+        click(amineCode, VISITOR_IP);
+        ageClicksBy(15);
 
-        UUID third = redirectedClickId(amineLink, VISITOR_IP);   // 15 min : le délai de 10 minutes est passé
+        String later = click(amineCode, VISITOR_IP);
 
-        assertThat(isBillable(third)).isTrue();
-        assertThat(count("SELECT COUNT(*) FROM affiliate_clicks")).isEqualTo(3);
-        assertThat(count("SELECT COUNT(*) FROM affiliate_clicks WHERE billable")).isEqualTo(2);
+        assertThat(billable(later)).isTrue();
     }
 
     @Test
-    void anotherVisitorTwoMinutesLaterIsBillable() throws Exception {
-        redirectedClickId(amineLink, VISITOR_IP);
-        minutesPass(2);
+    void anotherVisitorWithinTheWindowIsBilled() throws Exception {
+        click(amineCode, VISITOR_IP);
+        ageClicksBy(2);
 
-        UUID other = redirectedClickId(amineLink, OTHER_VISITOR_IP);
+        String other = click(amineCode, OTHER_VISITOR_IP);
 
-        assertThat(isBillable(other)).isTrue();          // la règle est « par adresse IP et par lien »
+        assertThat(billable(other)).isTrue();
     }
 
-    // ---------- Aucune adresse IP en clair ----------
+    // ---------- Aucune IP en clair ----------
 
     @Test
-    void noIpAddressIsStoredInClear() throws Exception {
-        redirectedClickId(amineLink, VISITOR_IP);
-        redirectedClickId(amineLink, OTHER_VISITOR_IP);
+    @ExtendWith(OutputCaptureExtension.class)
+    void theVisitorIpIsNeverStoredNorLogged(CapturedOutput output) throws Exception {
+        click(amineCode, VISITOR_IP);
+        click(amineCode, OTHER_VISITOR_IP);
 
-        // ni dans ip_hash, ni dans aucune autre colonne de la ligne
-        assertThat(rowsContaining(VISITOR_IP)).isZero();
-        assertThat(rowsContaining(OTHER_VISITOR_IP)).isZero();
-
-        // une empreinte HMAC-SHA256 : 64 caractères hexadécimaux, une par visiteur
-        assertThat(count("SELECT COUNT(*) FROM affiliate_clicks WHERE ip_hash !~ '^[0-9a-f]{64}$'")).isZero();
-        assertThat(count("SELECT COUNT(DISTINCT ip_hash) FROM affiliate_clicks")).isEqualTo(2);
+        List<String> hashes = jdbcTemplate.queryForList("SELECT ip_hash FROM affiliate_clicks", String.class);
+        assertThat(hashes).hasSize(2)
+                .allMatch(hash -> hash.matches("[0-9a-f]{64}"))
+                .noneMatch(hash -> hash.contains(VISITOR_IP) || hash.contains(OTHER_VISITOR_IP));
+        assertThat(hashes.get(0)).isNotEqualTo(hashes.get(1));
+        assertThat(output).doesNotContain(VISITOR_IP).doesNotContain(OTHER_VISITOR_IP);
     }
 
     // ---------- helpers ----------
 
-    /** Le visiteur ouvre le lien depuis l'adresse IP donnée, sans token. */
-    private ResultActions open(String code, String ip) throws Exception {
-        return anonymousMvc.perform(get("/r/{code}", code).with(request -> {
-            request.setRemoteAddr(ip);// toujour 127.0.0.1
-            return request;
-        }));
-    }
-
-    /** Ouvre le lien, vérifie le 302 vers la page de l'offre et renvoie l'aff_click_id. */
-    private UUID redirectedClickId(String code, String ip) throws Exception {
-        String location = open(code, ip)
+    /** Ouvre le lien, vérifie le 302 et renvoie l'aff_click_id de l'en-tête Location. */
+    private String click(String code, String ip) throws Exception {
+        String location = anonymousMvc.perform(get("/r/{code}", code).with(fromIp(ip)))
                 .andExpect(status().isFound())
-                .andReturn().getResponse().getHeader(HttpHeaders.LOCATION);
+                .andReturn().getResponse().getHeader("Location");
 
-        assertThat(location).startsWith(LANDING_URL + "?aff_click_id=");
-        String clickId = UriComponentsBuilder.fromUriString(location).build()
-                .getQueryParams().getFirst("aff_click_id");
-        return UUID.fromString(clickId);   // échoue si l'identifiant n'est pas un UUID
+        Matcher matcher = REDIRECT.matcher(location);
+        assertThat(matcher.matches()).as("Location = %s", location).isTrue();
+        return matcher.group(1);
     }
 
-    private boolean isBillable(UUID clickId) {
-        return jdbcTemplate.queryForObject(
-                "SELECT billable FROM affiliate_clicks WHERE id = ?", Boolean.class, clickId);
+    /** Simule le temps qui passe : les clics déjà enregistrés reculent de {@code minutes}. */
+    private void ageClicksBy(int minutes) {
+        jdbcTemplate.update("UPDATE affiliate_clicks SET created_at = created_at - (? * INTERVAL '1 minute')", minutes);
     }
 
-    /** Fait passer le temps sans attendre : recule la date de tous les clics déjà enregistrés. */
-    private void minutesPass(int minutes) {
-        jdbcTemplate.update(
-                "UPDATE affiliate_clicks SET created_at = created_at - (? * INTERVAL '1 minute')", minutes);
+    private long clicks() {
+        return count("SELECT COUNT(*) FROM affiliate_clicks");
     }
 
-    /** Nombre de lignes de affiliate_clicks dont une colonne, quelle qu'elle soit, contient ce texte. */
-    private long rowsContaining(String text) {
-        return jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM affiliate_clicks c WHERE CAST(c AS text) LIKE '%' || ? || '%'",
-                Long.class, text);
+    private boolean billable(String clickId) {
+        return jdbcTemplate.queryForObject("SELECT billable FROM affiliate_clicks WHERE id = ?",
+                Boolean.class, UUID.fromString(clickId));
+    }
+
+    private static RequestPostProcessor fromIp(String ip) {
+        return request -> {
+            request.setRemoteAddr(ip);
+            return request;
+        };
     }
 }

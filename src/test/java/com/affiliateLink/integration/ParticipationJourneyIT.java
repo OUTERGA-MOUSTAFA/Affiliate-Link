@@ -12,7 +12,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
-import org.springframework.test.web.servlet.ResultActions;
 
 import com.jayway.jsonpath.JsonPath;
 
@@ -129,11 +128,4 @@ class ParticipationJourneyIT extends AbstractIntegrationTest {
         assertThat(count("SELECT COUNT(*) FROM affiliate_participations")).isZero();
     }
 
-    // ---------- helpers ----------
-
-    private long participationsOf(long campaignId, long publisherId) {
-        return jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM affiliate_participations WHERE campaign_id = ? AND publisher_id = ?",
-                Long.class, campaignId, publisherId);
-    }
 }
