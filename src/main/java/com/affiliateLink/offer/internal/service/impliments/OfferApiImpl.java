@@ -28,6 +28,7 @@ public class OfferApiImpl implements OfferApi {
                                                                                         campaigin.getBudget(),
                                                                                         campaigin.getPayoutModel().name(),
                                                                                         campaigin.getPayoutValue(),
-                                                                                        campaigin.getStatus().name()));
+                                                                                        campaigin.getStatus().name(),
+                    campaigin.getOffer().getLandingUrl()));
     }
 }

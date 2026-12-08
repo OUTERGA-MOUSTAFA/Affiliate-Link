@@ -2,7 +2,7 @@ package com.affiliateLink.offer;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
-
+// Vue publique d'une campagne, exposée aux autres modules.
 public record CampaignInfo(
         Long id,
         Long offerId,
@@ -13,5 +13,6 @@ public record CampaignInfo(
         BigDecimal budget,
         String payoutModel,
         BigDecimal payoutValue,
-        String status) {
+        String status, 
+        String landingUrl) {
 }
