@@ -46,3 +46,5 @@ logging:
   level:
     root: INFO
     com.affiliateLink: INFO
+affiliate:
+  ip-secret: ${AFFILIATE_IP_SECRET}   # clé HMAC (base64, 32 octets min.)

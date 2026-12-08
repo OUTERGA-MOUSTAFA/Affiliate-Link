@@ -1,3 +1,5 @@
 jwt:
   secret: dGVzdC1zZWNyZXQtYWZmaWxpYXRlbGluay0yNTZiaXRzIQ==
   refresh-purge-cron: "-"        # pas de tâche planifiée pendant les tests
+affiliate:
+  ip-secret: dGVzdC1pcC1zZWNyZXQtYWZmaWxpYXRlbGluay1obWFjLTI1NiE=   # test uniquement
