@@ -1,0 +1,75 @@
+package com.affiliateLink.affiliate.internal.service.impliments;
+
+import java.net.URI;
+import java.time.Clock;
+import java.time.LocalDateTime;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.util.UriComponentsBuilder;
+
+import com.affiliateLink.affiliate.internal.entity.Click;
+import com.affiliateLink.affiliate.internal.entity.Participation;
+import com.affiliateLink.affiliate.internal.repository.ClickRepository;
+import com.affiliateLink.affiliate.internal.repository.ParticipationRepository;
+import com.affiliateLink.affiliate.internal.service.BillableClickPolicy;
+import com.affiliateLink.affiliate.internal.service.ClickService;
+import com.affiliateLink.affiliate.internal.service.IpHasher;
+import com.affiliateLink.common.ResourceNotFoundException;
+import com.affiliateLink.offer.CampaignInfo;
+import com.affiliateLink.offer.OfferApi;
+
+@Service
+@Transactional
+public class ClickServiceImpl implements ClickService {
+
+    private static final Logger log = LoggerFactory.getLogger(ClickServiceImpl.class);
+    private static final String ACTIVE = "ACTIVE";
+    static final String CLICK_ID_PARAM = "aff_click_id";
+
+    private final ParticipationRepository participationRepository;
+    private final ClickRepository clickRepository;
+    private final OfferApi offerApi;
+    private final IpHasher ipHasher;
+    private final BillableClickPolicy billableClickPolicy;
+    private final Clock clock;
+
+    public ClickServiceImpl(ParticipationRepository participationRepository, ClickRepository clickRepository,
+            OfferApi offerApi, IpHasher ipHasher, BillableClickPolicy billableClickPolicy, Clock clock) {
+        this.participationRepository = participationRepository;
+        this.clickRepository = clickRepository;
+        this.offerApi = offerApi;
+        this.ipHasher = ipHasher;
+        this.billableClickPolicy = billableClickPolicy;
+        this.clock = clock;
+    }
+
+    @Override
+    public URI registerClick(String code, String ip) {
+        Participation participation = participationRepository.findByCodeAndActiveTrue(code)
+                .orElseThrow(ClickServiceImpl::linkNotFound);
+
+        CampaignInfo campaign = offerApi.getCampaign(participation.getCampaignId())
+                .filter(c -> ACTIVE.equals(c.status()))
+                .orElseThrow(ClickServiceImpl::linkNotFound);
+
+        String ipHash = ipHasher.hash(ip);
+        LocalDateTime now = LocalDateTime.now(clock);
+        boolean billable = billableClickPolicy.isBillable(participation.getId(), ipHash, now);
+
+        Click click = clickRepository.save(new Click(participation.getId(), ipHash, billable, now));
+
+        log.debug("Clic {} sur la participation {} (facturable={})", click.getId(), participation.getId(), billable);
+        return UriComponentsBuilder.fromUriString(campaign.landingUrl())
+                .queryParam(CLICK_ID_PARAM, click.getId())
+                .build()
+                .toUri();
+    }
+
+    /** Même réponse pour un code inconnu, un lien désactivé ou une campagne arrêtée. */
+    private static ResourceNotFoundException linkNotFound() {
+        return new ResourceNotFoundException("Lien introuvable");
+    }
+}

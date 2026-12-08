@@ -127,6 +127,6 @@ class ParticipationServiceTest {
     private CampaignInfo campaign(String status) {
         return new CampaignInfo(CAMPAIGN_ID, 3L, 20L, "Crème solaire", LocalDate.now(),
                 LocalDate.now().plusDays(30), new BigDecimal("1000.00"), "CPA_FIXED", new BigDecimal("50.00"),
-                status);
+                status, "https://shop.ma/creme");
     }
 }

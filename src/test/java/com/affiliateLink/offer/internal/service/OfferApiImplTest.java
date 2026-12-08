@@ -50,5 +50,6 @@ class OfferApiImplTest {
         assertEquals(7L, info.advertiserId());
         assertEquals("CPC", info.payoutModel());
         assertEquals("DRAFT", info.status());
+        assertEquals("https://vpn.example.com", info.landingUrl());
     }
 }

@@ -46,3 +46,6 @@ logging:
   level:
     root: INFO
     com.affiliateLink: INFO
+affiliate:
+  ip-secret: ${AFFILIATE_IP_SECRET}   # clé HMAC (base64, 32 octets min.)
+  billable-click-window: ${AFFILIATE_BILLABLE_CLICK_WINDOW:10m}   # règle des 10 minutes

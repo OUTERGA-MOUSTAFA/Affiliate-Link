@@ -127,6 +127,8 @@ abstract class AbstractIntegrationTest {
                          RESTART IDENTITY CASCADE""");
     }
 
+    
+    
     @Autowired
     private ProfileRepository profileRepository;
     @Autowired
@@ -246,5 +248,40 @@ abstract class AbstractIntegrationTest {
 
     protected void changeCampaignStatus(long id, String target) throws Exception {
         patchCampaignStatus(id, target).andExpect(status().isNoContent());
+    }
+
+    // ---------- affiliate ----------
+
+    protected ResultActions join(long campaignId, long publisherId) throws Exception {
+        return anonymousMvc.perform(post("/api/campaigns/{campaignId}/participations", campaignId)
+                .with(asPublisher(publisherId)));
+    }
+
+    /** Une offre par campagne : une offre n'a qu'une campagne ACTIVE à la fois (uq_offer_one_active_campaign). */
+    protected long activeCampaign(long advertiserId, String name) throws Exception {
+        long offerId = createOffer(advertiserId, name, "BEAUTY");
+        long campaignId = createCampaign(offerId, name);
+        changeCampaignStatus(campaignId, "ACTIVE");
+        return campaignId;
+    }
+
+    protected String codeOf(long campaignId, long publisherId) {
+        return jdbcTemplate.queryForObject(
+                "SELECT code FROM affiliate_participations WHERE campaign_id = ? AND publisher_id = ?",
+                String.class, campaignId, publisherId);
+    }
+
+        /** Le publisher rejoint la campagne ; renvoie son code d'affiliation. */
+    protected String joinAndGetCode(long campaignId, long publisherId) throws Exception {
+        String json = join(campaignId, publisherId).andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        return JsonPath.read(json, "$.code");
+    }
+    // ---------- helpers ----------
+
+    protected  long participationsOf(long campaignId, long publisherId) {
+        return jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM affiliate_participations WHERE campaign_id = ? AND publisher_id = ?",
+                Long.class, campaignId, publisherId);
     }
 }
