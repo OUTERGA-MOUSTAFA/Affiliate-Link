@@ -65,4 +65,22 @@ class ParticipationRepositoryIT {
 
         assertThat(participationRepository.findById(participation.getId()).orElseThrow().isActive()).isFalse();
     }
+
+    @Test
+    void findByCodeAndActiveTrueFindsAnActiveLink() {
+        participationRepository.save(new Participation(7L, 12L, "aB3dE5gH7j"));
+
+        assertThat(participationRepository.findByCodeAndActiveTrue("aB3dE5gH7j")).isPresent();
+        assertThat(participationRepository.findByCodeAndActiveTrue("inconnu00")).isEmpty();
+    }
+
+    @Test
+    void findByCodeAndActiveTrueIgnoresAnInactiveLink() {
+        Participation participation = participationRepository.save(new Participation(7L, 12L, "aB3dE5gH7j"));
+        participation.deactivate();
+        em.flush();
+        em.clear();
+
+        assertThat(participationRepository.findByCodeAndActiveTrue("aB3dE5gH7j")).isEmpty();
+    }
 }

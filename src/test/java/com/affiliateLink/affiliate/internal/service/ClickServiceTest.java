@@ -104,6 +104,18 @@ class ClickServiceTest {
                 "https://salma-cosmetics.ma/creme?utm_source=affiliatelink&aff_click_id=" + CLICK_ID);
     }
 
+    @Test
+    void aLandingUrlWithAccentsIsEncodedInsteadOfFailing() {
+        givenAnActiveLinkAndCampaign("https://salma-cosmetics.ma/crème-solaire");
+        when(billableClickPolicy.isBillable(1L, HASH, NOW)).thenReturn(true);
+
+        URI redirect = clickService.registerClick(CODE, IP);
+
+        // l'en-tête Location est écrit avec toASCIIString() (HttpHeaders.setLocation)
+        assertThat(redirect.toASCIIString()).isEqualTo(
+                "https://salma-cosmetics.ma/cr%C3%A8me-solaire?aff_click_id=" + CLICK_ID);
+    }
+
     // ---------- refus : 404, aucun clic ----------
 
     @Test
