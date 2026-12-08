@@ -56,7 +56,7 @@ class SecurityConfig {
                         // Inscription
                         .requestMatchers(HttpMethod.POST, "/api/advertisers", "/api/publishers").permitAll()
                         // Lien d'affiliation : un visiteur anonyme clique, sans compte ni token
-                        .requestMatchers(HttpMethod.GET, "/r/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/r/*").permitAll()
                         // Gestion des profils (suspension...) : administrateur seulement
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")// admin/profiles/{id}/status
                         // Tout le reste : un access token valide
