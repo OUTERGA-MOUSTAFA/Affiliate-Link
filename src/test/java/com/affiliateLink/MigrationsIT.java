@@ -15,7 +15,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.context.annotation.Import;
- 
+
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceException;
 
@@ -24,7 +24,8 @@ import jakarta.persistence.PersistenceException;
 @Import(PostgresTestConfiguration.class)
 class MigrationsIT {
 
-    @Autowired EntityManager em;
+    @Autowired
+    EntityManager em;
 
     // ---------- Flyway ----------
 
@@ -33,7 +34,10 @@ class MigrationsIT {
         List<String> versions = strings(
                 "SELECT version FROM flyway_schema_history WHERE success = true ORDER BY installed_rank");
 
-                assertThat(versions).contains("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14");   // ajoute les suivantes ici
+        assertThat(versions).contains("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15"); // ajoute
+                                                                                                                        // les
+                                                                                                                        // suivantes
+                                                                                                                        // ici
         assertThat(strings("SELECT CAST(COUNT(*) AS varchar) FROM flyway_schema_history WHERE success = false"))
                 .containsExactly("0");
     }
@@ -42,7 +46,8 @@ class MigrationsIT {
     void everyExpectedTableExists() {
         assertThat(strings("SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'"))
                 .contains("profile_profiles", "profile_publishers", "profile_advertisers", "event_publication",
-                        "offer_offers", "offer_campaigns", "offer_tags", "offer_offer_tags", "affiliate_participations", "affiliate_clicks");
+                        "offer_offers", "offer_campaigns", "offer_tags", "offer_offer_tags", "affiliate_participations",
+                        "affiliate_clicks", "affiliate_conversions");
     }
 
     // ---------- offer_campaigns : contraintes CHECK ----------
@@ -199,8 +204,7 @@ class MigrationsIT {
         return ((Number) em.createNativeQuery(sql).getSingleResult()).longValue();
     }
 
-
-        // ---------- affiliate_participations : contraintes UNIQUE ----------
+    // ---------- affiliate_participations : contraintes UNIQUE ----------
 
     @Test
     void aPublisherJoinsTheSameCampaignOnlyOnce() {
@@ -249,7 +253,7 @@ class MigrationsIT {
                 .executeUpdate();
     }
 
-        // ---------- affiliate_clicks ----------
+    // ---------- affiliate_clicks ----------
 
     @Test
     void aClickMustBelongToAnExistingParticipation() {
@@ -281,5 +285,66 @@ class MigrationsIT {
                 .setParameter(4, billable)
                 .executeUpdate();
         return id;
+    }
+
+    // ---------- affiliate_conversions ----------
+
+    @Test
+    void aConversionMustBelongToAnExistingClick() {
+        assertThatThrownBy(() -> insertConversion(UUID.randomUUID(), 1L, "CMD-1001", "SALE"))
+                .isInstanceOf(PersistenceException.class)
+                .rootCause().hasMessageContaining("fk_affiliate_conversions_click");
+    }
+
+    @Test
+    void aConversionTypeIsLeadOrSale() {
+        UUID clickId = aClick();
+
+        assertThatCode(() -> {
+            insertConversion(clickId, 1L, "CMD-1001", "SALE");
+            insertConversion(clickId, 1L, "INS-2001", "LEAD");
+        }).doesNotThrowAnyException();
+
+        assertThatThrownBy(() -> insertConversion(clickId, 1L, "CMD-1002", "INSTALL"))
+                .isInstanceOf(PersistenceException.class)
+                .rootCause().hasMessageContaining("ck_affiliate_conversions_type");
+    }
+
+    @Test
+    void theSameAdvertiserCannotDeclareTheSameOrderTwice() {
+        UUID clickId = aClick();
+        insertConversion(clickId, 1L, "CMD-1001", "SALE");
+
+        assertThatThrownBy(() -> insertConversion(clickId, 1L, "CMD-1001", "SALE"))
+                .isInstanceOf(PersistenceException.class)
+                .rootCause().hasMessageContaining("uk_affiliate_conversions_advertiser_order");
+    }
+
+    @Test
+    void twoAdvertisersMayUseTheSameOrderNumber() {
+        UUID clickId = aClick();
+
+        assertThatCode(() -> {
+            insertConversion(clickId, 1L, "CMD-1001", "SALE"); // Salma
+            insertConversion(clickId, 2L, "CMD-1001", "SALE"); // Karim
+        }).doesNotThrowAnyException();
+    }
+
+    /** Un clic réel (la FK l'exige) sur une participation réelle. */
+    private UUID aClick() {
+        insertParticipation(1L, 10L, "aB3dE5gH7j");
+        Long participationId = ((Number) em.createNativeQuery(
+                "SELECT id FROM affiliate_participations WHERE code = 'aB3dE5gH7j'").getSingleResult()).longValue();
+        return insertClick(participationId, true);
+    }
+
+    private void insertConversion(UUID clickId, long advertiserId, String orderId, String type) {
+        em.createNativeQuery(
+                "INSERT INTO affiliate_conversions (click_id, advertiser_id, order_id, type) VALUES (?, ?, ?, ?)")
+                .setParameter(1, clickId)
+                .setParameter(2, advertiserId)
+                .setParameter(3, orderId)
+                .setParameter(4, type)
+                .executeUpdate();
     }
 }

@@ -28,6 +28,11 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
+import org.springframework.web.util.UriComponentsBuilder;
+
+
+import org.springframework.http.HttpHeaders;
+
 
 import com.affiliateLink.PostgresTestConfiguration;
 import com.affiliateLink.profile.CurrentProfile;
@@ -120,7 +125,7 @@ abstract class AbstractIntegrationTest {
 
         jdbcTemplate.execute(
                 """
-                        TRUNCATE TABLE affiliate_participations,
+                        TRUNCATE TABLE affiliate_clicks, affiliate_conversions, affiliate_participations,
                                        offer_offer_tags, offer_campaigns, offer_offers, offer_tags,
                                        profile_refresh_tokens,
                                        profile_admins, profile_publishers, profile_advertisers, profile_profiles, event_publication
@@ -263,6 +268,25 @@ abstract class AbstractIntegrationTest {
         long campaignId = createCampaign(offerId, name);
         changeCampaignStatus(campaignId, "ACTIVE");
         return campaignId;
+    }
+
+        /** Campagne ACTIVE avec ce modèle de rémunération (une offre par campagne). */
+    protected long activeCampaign(long advertiserId, String name, String payoutModel, String payoutValue)
+            throws Exception {
+        long offerId = createOffer(advertiserId, name, "BEAUTY");
+        long campaignId = idOf(postCampaign(offerId, name, LocalDate.now(), LocalDate.now().plusDays(30),
+                payoutModel, payoutValue).andExpect(status().isCreated()));
+        changeCampaignStatus(campaignId, "ACTIVE");
+        return campaignId;
+    }
+
+    /** Un visiteur ouvre le lien d'affiliation : renvoie l'aff_click_id de la redirection 302. */
+    protected UUID clickOn(String code) throws Exception {
+        String location = anonymousMvc.perform(get("/r/{code}", code))
+                .andExpect(status().isFound())
+                .andReturn().getResponse().getHeader(HttpHeaders.LOCATION);
+        return UUID.fromString(UriComponentsBuilder.fromUriString(location).build()
+                .getQueryParams().getFirst("aff_click_id"));
     }
 
     protected String codeOf(long campaignId, long publisherId) {
