@@ -7,8 +7,12 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import org.hibernate.exception.ConstraintViolationException;
+
+import java.math.BigDecimal;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.Optional;
@@ -24,11 +28,22 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import com.affiliateLink.affiliate.internal.dto.PostbackRequest;
+import com.affiliateLink.affiliate.internal.entity.Click;
 import com.affiliateLink.affiliate.internal.entity.Conversion;
 import com.affiliateLink.affiliate.internal.entity.ConversionType;
+import com.affiliateLink.affiliate.internal.entity.Participation;
+import com.affiliateLink.affiliate.internal.repository.ClickRepository;
 import com.affiliateLink.affiliate.internal.repository.ConversionRepository;
+import com.affiliateLink.affiliate.internal.repository.ParticipationRepository;
 import com.affiliateLink.affiliate.internal.service.impliments.PostbackServiceImpl;
 import com.affiliateLink.common.ConflictException;
+import com.affiliateLink.common.ResourceNotFoundException;
+import com.affiliateLink.offer.CampaignInfo;
+import com.affiliateLink.offer.OfferApi;
+
+import static org.mockito.Mockito.verifyNoInteractions;
+import org.springframework.security.access.AccessDeniedException;
+import com.affiliateLink.common.ResourceNotFoundException;
 
 @ExtendWith(MockitoExtension.class)
 class PostbackServiceTest {
@@ -38,7 +53,18 @@ class PostbackServiceTest {
     private static final ZoneId ZONE = ZoneId.of("Africa/Casablanca");
     private static final Instant INSTANT = Instant.parse("2026-12-09T12:00:00Z");
     private static final PostbackRequest CMD_1001 = new PostbackRequest(CLICK_ID, "CMD-1001", ConversionType.SALE);
+    private static final long CREME_SOLAIRE = 7L; // campagne CPA de Salma
+    private static final long BASKETS = 8L; // campagne de Karim
+    private static final Duration THIRTY_DAYS = Duration.ofDays(30);
+    private static final LocalDateTime NOW = LocalDateTime.ofInstant(INSTANT, ZONE);
+    private static final long KARIM = 21L;
 
+    @Mock
+    ClickRepository clickRepository;
+    @Mock
+    ParticipationRepository participationRepository;
+    @Mock
+    OfferApi offerApi;
     @Mock
     ConversionRepository conversionRepository;
 
@@ -46,12 +72,14 @@ class PostbackServiceTest {
 
     @BeforeEach
     void setUp() {
-        postbackService = new PostbackServiceImpl(conversionRepository, Clock.fixed(INSTANT, ZONE));
+        postbackService = new PostbackServiceImpl(conversionRepository, clickRepository, participationRepository,
+                offerApi, Clock.fixed(INSTANT, ZONE), THIRTY_DAYS);
     }
 
     @Test
     void aNewDeclarationCreatesAConversion() {
-        when(conversionRepository.findByAdvertiserIdAndOrderId(SALMA, "CMD-1001")).thenReturn(Optional.empty());
+        givenNothingDeclaredYet(SALMA);
+        givenSalmasCpaClick(Duration.ofDays(1));
         when(conversionRepository.saveAndFlush(any(Conversion.class))).thenAnswer(invocation -> {
             Conversion conversion = invocation.getArgument(0);
             ReflectionTestUtils.setField(conversion, "id", 1L);
@@ -71,7 +99,7 @@ class PostbackServiceTest {
         assertThat(result.conversion().getId()).isEqualTo(1L);
     }
 
-        @Test
+    @Test
     void aDeclarationSentAgainCreatesNothingAndReturnsTheSameConversion() {
         Conversion existing = new Conversion(CLICK_ID, SALMA, "CMD-1001", ConversionType.SALE, LocalDateTime.now());
         ReflectionTestUtils.setField(existing, "id", 1L);
@@ -112,4 +140,102 @@ class PostbackServiceTest {
         return new DataIntegrityViolationException("could not execute statement",
                 new ConstraintViolationException("could not execute statement", null, constraint));
     }
+
+    // ---------- vérifications métier (scénario 3.3) ----------
+
+    @Test
+    void anUnknownClickIsNotFound() {
+        givenNothingDeclaredYet(SALMA);
+        when(clickRepository.findById(CLICK_ID)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> postbackService.declare(SALMA, CMD_1001))
+                .isInstanceOf(ResourceNotFoundException.class);
+        verify(conversionRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void aClickOfAnotherBrandsCampaignIsForbidden() {
+        givenNothingDeclaredYet(SALMA);
+        givenAClick(BASKETS, KARIM, "CPA_FIXED", Duration.ofDays(1));
+
+        assertThatThrownBy(() -> postbackService.declare(SALMA, CMD_1001))
+                .isInstanceOf(AccessDeniedException.class);
+        verify(conversionRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void anotherBrandIsRefusedEvenIfTheClickIsTooOld() {
+        givenNothingDeclaredYet(SALMA);
+        givenAClick(BASKETS, KARIM, "CPL", Duration.ofDays(45));
+
+        assertThatThrownBy(() -> postbackService.declare(SALMA, CMD_1001))
+                .isInstanceOf(AccessDeniedException.class); // 403, pas 409 : rien n'est révélé
+    }
+
+    @Test
+    void aClickOlderThan30DaysIsRefused() {
+        givenNothingDeclaredYet(SALMA);
+        givenSalmasCpaClick(Duration.ofDays(31));
+
+        assertThatThrownBy(() -> postbackService.declare(SALMA, CMD_1001))
+                .isInstanceOf(ConflictException.class)
+                .hasMessage("La fenêtre d'attribution est dépassée");
+        verify(conversionRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void aClickOfExactly30DaysIsStillAccepted() {
+        givenNothingDeclaredYet(SALMA);
+        givenSalmasCpaClick(THIRTY_DAYS);
+        when(conversionRepository.saveAndFlush(any(Conversion.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        assertThat(postbackService.declare(SALMA, CMD_1001).created()).isTrue();
+    }
+
+    @Test
+    void aLeadOnACpaCampaignIsRefused() {
+        givenNothingDeclaredYet(SALMA);
+        givenSalmasCpaClick(Duration.ofDays(1));
+
+        assertThatThrownBy(() -> postbackService.declare(SALMA,
+                new PostbackRequest(CLICK_ID, "CMD-1001", ConversionType.LEAD)))
+                .isInstanceOf(ConflictException.class);
+        verify(conversionRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void anyDeclarationOnACpcCampaignIsRefused() {
+        givenNothingDeclaredYet(SALMA);
+        givenAClick(CREME_SOLAIRE, SALMA, "CPC", Duration.ofDays(1));
+
+        assertThatThrownBy(() -> postbackService.declare(SALMA, CMD_1001))
+                .isInstanceOf(ConflictException.class);
+    }
+
+    /**
+     * Un clic de « age » sur une campagne de cet advertiser, avec ce modèle de
+     * rémunération.
+     */
+    private void givenAClick(long campaignId, long owner, String payoutModel, Duration age) {
+        Click click = new Click(1L, "a".repeat(64), true, NOW.minus(age));
+        Participation participation = new Participation(campaignId, 12L, "aB3dE5gH7j");
+        when(clickRepository.findById(CLICK_ID)).thenReturn(Optional.of(click));
+        when(participationRepository.findById(1L)).thenReturn(Optional.of(participation));
+        when(offerApi.getCampaign(campaignId)).thenReturn(Optional.of(campaign(campaignId, owner, payoutModel)));
+    }
+
+    private void givenSalmasCpaClick(Duration age) {
+        givenAClick(CREME_SOLAIRE, SALMA, "CPA_FIXED", age);
+    }
+
+    private void givenNothingDeclaredYet(long advertiserId) {
+        when(conversionRepository.findByAdvertiserIdAndOrderId(advertiserId, "CMD-1001")).thenReturn(Optional.empty());
+    }
+
+    private static CampaignInfo campaign(long id, long owner, String payoutModel) {
+        return new CampaignInfo(id, 3L, owner, "Crème solaire", LocalDate.of(2026, 11, 1), LocalDate.of(2027, 1, 1),
+                new BigDecimal("1000.00"), payoutModel, new BigDecimal("50.00"), "ACTIVE", "https://shop.ma/creme");
+    }
+
 }
