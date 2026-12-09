@@ -114,7 +114,8 @@ class PostbackServiceTest {
 
     @Test
     void twoSimultaneousIdenticalDeclarationsEndInAConflictForTheSecond() {
-        when(conversionRepository.findByAdvertiserIdAndOrderId(SALMA, "CMD-1001")).thenReturn(Optional.empty());
+        givenNothingDeclaredYet(SALMA);
+        givenSalmasCpaClick(Duration.ofDays(1));
         when(conversionRepository.saveAndFlush(any(Conversion.class)))
                 .thenThrow(integrityViolation("uk_affiliate_conversions_advertiser_order"));
 
@@ -124,7 +125,8 @@ class PostbackServiceTest {
 
     @Test
     void anotherIntegrityErrorIsNotHidden() {
-        when(conversionRepository.findByAdvertiserIdAndOrderId(SALMA, "CMD-1001")).thenReturn(Optional.empty());
+        givenNothingDeclaredYet(SALMA);
+        givenSalmasCpaClick(Duration.ofDays(1));
         when(conversionRepository.saveAndFlush(any(Conversion.class)))
                 .thenThrow(integrityViolation("fk_affiliate_conversions_click"));
 

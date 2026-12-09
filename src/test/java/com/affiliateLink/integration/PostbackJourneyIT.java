@@ -16,8 +16,10 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.ResultActions;
 
 /**
- * Feature 3 · Déclaration par postback : scénarios 3.1, 3.2 et 3.3 du brief, de la requête HTTP à PostgreSQL.
- * Salma : « Crème solaire » (CPA 50 MAD) · Karim : « Baskets » · Amine : publisher des deux campagnes.
+ * Feature 3 · Déclaration par postback : scénarios 3.1, 3.2 et 3.3 du brief, de
+ * la requête HTTP à PostgreSQL.
+ * Salma : « Crème solaire » (CPA 50 MAD) · Karim : « Baskets » · Amine :
+ * publisher des deux campagnes.
  * Les clics viennent de la vraie route /r/{code} (feature 2).
  */
 class PostbackJourneyIT extends AbstractIntegrationTest {
@@ -25,8 +27,8 @@ class PostbackJourneyIT extends AbstractIntegrationTest {
     private String salmaEmail;
     private long salma;
     private long amine;
-    private UUID visitorClick;   // le visiteur du scénario 2.1, sur le lien d'Amine pour « Crème solaire »
-    private UUID basketsClick;   // un clic sur le lien d'Amine pour « Baskets » de Karim
+    private UUID visitorClick; // le visiteur du scénario 2.1, sur le lien d'Amine pour « Crème solaire »
+    private UUID basketsClick; // un clic sur le lien d'Amine pour « Baskets » de Karim
 
     @BeforeEach
     void givenTheVisitorOfScenario21ClickedOnAminesLink() throws Exception {
@@ -54,20 +56,22 @@ class PostbackJourneyIT extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.type").value("SALE"));
 
         assertThat(conversions()).isEqualTo(1);
-        assertThat(count("SELECT COUNT(*) FROM affiliate_conversions WHERE advertiser_id = " + salma
-                + " AND click_id = '" + visitorClick + "'")).isEqualTo(1);
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM affiliate_conversions WHERE advertiser_id = ? AND click_id = ?",
+                Long.class, salma, visitorClick)).isEqualTo(1);
     }
 
     @Test
     void withARealTokenTheAdvertiserComesFromTheJwt() throws Exception {
         anonymousMvc.perform(post("/api/postbacks")
-                        .header("Authorization", "Bearer " + accessTokenOf(salmaEmail))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(visitorClick, "CMD-1001", "SALE")))
+                .header("Authorization", "Bearer " + accessTokenOf(salmaEmail))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json(visitorClick, "CMD-1001", "SALE")))
                 .andExpect(status().isCreated());
 
-        assertThat(count("SELECT COUNT(*) FROM affiliate_conversions WHERE advertiser_id = " + salma))
-                .isEqualTo(1);
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM affiliate_conversions WHERE advertiser_id = ?",
+                Long.class, salma)).isEqualTo(1);
     }
 
     // ---------- Scénario 3.2 : une déclaration envoyée deux fois ----------
@@ -87,7 +91,7 @@ class PostbackJourneyIT extends AbstractIntegrationTest {
         declare(salma, visitorClick, "CMD-1001", "SALE").andExpect(status().isCreated());
         clickIsOlderBy(visitorClick, 31);
 
-        declare(salma, visitorClick, "CMD-1001", "SALE").andExpect(status().isOk());   // l'idempotence passe en premier
+        declare(salma, visitorClick, "CMD-1001", "SALE").andExpect(status().isOk()); // l'idempotence passe en premier
 
         assertThat(conversions()).isEqualTo(1);
     }
@@ -133,8 +137,8 @@ class PostbackJourneyIT extends AbstractIntegrationTest {
     @Test
     void amineWhoIsAPublisherCannotDeclareASale() throws Exception {
         anonymousMvc.perform(post("/api/postbacks").with(asPublisher(amine))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json(visitorClick, "CMD-1001", "SALE")))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json(visitorClick, "CMD-1001", "SALE")))
                 .andExpect(problem(HttpStatus.FORBIDDEN));
 
         assertThat(conversions()).isZero();

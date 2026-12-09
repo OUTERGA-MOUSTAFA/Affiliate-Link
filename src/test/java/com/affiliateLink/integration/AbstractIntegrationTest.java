@@ -125,7 +125,7 @@ abstract class AbstractIntegrationTest {
 
         jdbcTemplate.execute(
                 """
-                        TRUNCATE TABLE affiliate_conversions, affiliate_participations,
+                        TRUNCATE TABLE affiliate_clicks, affiliate_conversions, affiliate_participations,
                                        offer_offer_tags, offer_campaigns, offer_offers, offer_tags,
                                        profile_refresh_tokens,
                                        profile_admins, profile_publishers, profile_advertisers, profile_profiles, event_publication
