@@ -30,9 +30,8 @@ public class CampaignBudgetInitializer {
      * juste après.
      */
     @Transactional(propagation = Propagation.MANDATORY)
-    public void ensureExists(CampaignInfo campaign) {// CampingInfo params l commission sevice(CPC فـClickService ولا
-                                                     // CPA فـPostbackService) car commision à des CampaignInfo donc pas
-                                                     // de le demander par OfferApi
+    public void ensureExists(CampaignInfo campaign) {// Le CampaignInfo est celui que le service de commission a déjà lu
+                                                     // (clic CPC ou postback CPL / CPA).
         if (campaignBudgetRepository.insertIfAbsent(campaign.id(), campaign.budget()) == 1) {
             log.info("Budget initialisé pour la campagne {}", campaign.id());
         }
