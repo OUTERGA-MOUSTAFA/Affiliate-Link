@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
@@ -454,6 +455,52 @@ class MigrationsIT {
                 .setParameter(1, status)
                 .setParameter(2, reason)
                 .setParameter(3, clickId)
+                .executeUpdate();
+    }
+
+        // ---------- affiliate_campaign_budgets ----------
+
+    @Test
+    void aNewBudgetStartsWithNothingEngaged() {
+        em.createNativeQuery("INSERT INTO affiliate_campaign_budgets (campaign_id, total) VALUES (7, 1000.00)")
+                .executeUpdate();
+
+        Object engaged = em.createNativeQuery("SELECT engaged FROM affiliate_campaign_budgets WHERE campaign_id = 7")
+                .getSingleResult();
+        assertThat(new BigDecimal(engaged.toString())).isEqualByComparingTo("0");
+    }
+
+    @Test
+    void theBudgetCanBeEngagedUpToTheTotal() {
+        assertThatCode(() -> insertBudget(7L, "1000.00", "1000.00")).doesNotThrowAnyException();
+    }
+
+    @Test
+    void theBudgetIsNeverExceeded() {
+        assertThatThrownBy(() -> insertBudget(7L, "1000.00", "1000.01"))
+                .rootCause().hasMessageContaining("ck_affiliate_campaign_budgets_not_exceeded");
+    }
+
+    @ParameterizedTest(name = "total refusé : {0}")
+    @CsvSource({ "0", "-100.00" })
+    void aBudgetTotalIsPositive(String total) {
+        assertThatThrownBy(() -> insertBudget(7L, total, "0"))
+                .rootCause().hasMessageContaining("ck_affiliate_campaign_budgets_total");
+    }
+
+    @Test
+    void theEngagedAmountIsNeverNegative() {
+        assertThatThrownBy(() -> insertBudget(7L, "1000.00", "-1"))
+                .rootCause().hasMessageContaining("ck_affiliate_campaign_budgets_engaged");
+    }
+
+    private void insertBudget(long campaignId, String total, String engaged) {
+        em.createNativeQuery("""
+                INSERT INTO affiliate_campaign_budgets (campaign_id, total, engaged)
+                VALUES (?, CAST(? AS NUMERIC), CAST(? AS NUMERIC))""")
+                .setParameter(1, campaignId)
+                .setParameter(2, total)
+                .setParameter(3, engaged)
                 .executeUpdate();
     }
 }
