@@ -86,7 +86,7 @@ class BudgetReservationIT extends AbstractIntegrationTest {
     private String reserveNow(UUID clickId) {
         try {
             new TransactionTemplate(transactionManager).executeWithoutResult(status ->
-                    commissionRecorder.record(CAMPAIGN, participationId, clickId, null));
+                    commissionRecorder.create(CAMPAIGN, participationId, clickId, null));
             return "ACCEPTEE";
         } catch (ConflictException e) {
             return "BUDGET_EPUISE";

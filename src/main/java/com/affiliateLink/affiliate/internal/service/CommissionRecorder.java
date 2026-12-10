@@ -3,6 +3,7 @@ package com.affiliateLink.affiliate.internal.service;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.util.Optional;
 import java.util.UUID;
 
 import org.slf4j.Logger;
@@ -44,12 +45,32 @@ public class CommissionRecorder {
         this.clock = clock;
     }
 
-    /**
-     * param conversionId null en CPC
-     * throws ConflictException budget insuffisant (409 « Budget épuisé ») ou CPA_PERCENT
+        /**
+     * Postback (CPL, CPA) : crée la commission ou refuse.
+     *
+     * @param conversionId la conversion qui vient d'être créée
+     * @throws ConflictException budget insuffisant (409 « Budget épuisé ») : toute la transaction est annulée,
+     *         conversion comprise
      */
     @Transactional(propagation = Propagation.MANDATORY)
-    public Commission record(CampaignInfo campaign, Long participationId, UUID clickId, Long conversionId) {
+    public Commission create(CampaignInfo campaign, Long participationId, UUID clickId, Long conversionId) {
+        return reserve(campaign, participationId, clickId, conversionId)
+                .orElseThrow(() -> new ConflictException(BUDGET_EXHAUSTED));
+    }
+
+    /**
+     * Clic facturable (CPC) : crée la commission si le budget le permet, sinon rien.
+     * Aucune exception pour un budget insuffisant : la transaction du clic reste valide et le visiteur
+     * est redirigé (une exception traversant ce proxy marquerait la transaction rollback-only).
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Optional<Commission> createIfBudgetAllows(CampaignInfo campaign, Long participationId, UUID clickId) {
+        return reserve(campaign, participationId, clickId, null);
+    }
+
+    /** Montant, initialisation, verrou, vérification, réservation et commission. Vide si le budget est insuffisant. */
+    private Optional<Commission> reserve(CampaignInfo campaign, Long participationId, UUID clickId,
+            Long conversionId) {
         // 1. Le montant d'abord : un refus (CPA_PERCENT) ne doit verrouiller aucun budget
         BigDecimal amount = calculator.amountFor(campaign);
 
@@ -63,7 +84,7 @@ public class CommissionRecorder {
         // 4. Vérifier puis réserver
         if (!budget.canEngage(amount)) {
             log.info("Commission refusée : budget épuisé pour la campagne {}", campaign.id());
-            throw new ConflictException(BUDGET_EXHAUSTED);
+            return Optional.empty();// c'est budget makafish 
         }
         budget.engage(amount);   // UPDATE au COMMIT (entité gérée)
 
@@ -72,6 +93,6 @@ public class CommissionRecorder {
                 new Commission(participationId, clickId, conversionId, amount, LocalDateTime.now(clock)));
         log.info("Commission {} de {} réservée sur la campagne {} (restant {})",
                 commission.getId(), amount, campaign.id(), budget.remaining());
-        return commission;
+        return Optional.of(commission);
     }
 }

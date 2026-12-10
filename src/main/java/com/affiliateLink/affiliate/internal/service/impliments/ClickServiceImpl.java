@@ -16,6 +16,7 @@ import com.affiliateLink.affiliate.internal.repository.ClickRepository;
 import com.affiliateLink.affiliate.internal.repository.ParticipationRepository;
 import com.affiliateLink.affiliate.internal.service.BillableClickPolicy;
 import com.affiliateLink.affiliate.internal.service.ClickService;
+import com.affiliateLink.affiliate.internal.service.CommissionRecorder;
 import com.affiliateLink.affiliate.internal.service.IpHasher;
 import com.affiliateLink.common.ResourceNotFoundException;
 import com.affiliateLink.offer.CampaignInfo;
@@ -35,15 +36,19 @@ public class ClickServiceImpl implements ClickService {
     private final IpHasher ipHasher;
     private final BillableClickPolicy billableClickPolicy;
     private final Clock clock;
+    private final CommissionRecorder commissionRecorder;
+    private static final String CPC = "CPC";
 
     public ClickServiceImpl(ParticipationRepository participationRepository, ClickRepository clickRepository,
-            OfferApi offerApi, IpHasher ipHasher, BillableClickPolicy billableClickPolicy, Clock clock) {
+            OfferApi offerApi, IpHasher ipHasher, BillableClickPolicy billableClickPolicy, Clock clock,
+            CommissionRecorder commissionRecorder) {
         this.participationRepository = participationRepository;
         this.clickRepository = clickRepository;
         this.offerApi = offerApi;
         this.ipHasher = ipHasher;
         this.billableClickPolicy = billableClickPolicy;
         this.clock = clock;
+        this.commissionRecorder = commissionRecorder;
     }
 
     @Override
@@ -60,6 +65,13 @@ public class ClickServiceImpl implements ClickService {
         boolean billable = billableClickPolicy.isBillable(participation.getId(), ipHash, now);
 
         Click click = clickRepository.save(new Click(participation.getId(), ipHash, billable, now));
+        
+        // CPC : un clic facturable est payé. Budget insuffisant : pas de commission,
+        // mais le visiteur est redirigé
+        if (billable && CPC.equals(campaign.payoutModel())
+                && commissionRecorder.createIfBudgetAllows(campaign, participation.getId(), click.getId()).isEmpty()) {
+            log.info("Clic {} facturable sans commission : budget épuisé (campagne {})", click.getId(), campaign.id());
+        }
 
         log.debug("Clic {} sur la participation {} (facturable={})", click.getId(), participation.getId(), billable);
         return UriComponentsBuilder.fromUriString(campaign.landingUrl())
@@ -68,7 +80,9 @@ public class ClickServiceImpl implements ClickService {
                 .toUri();
     }
 
-    /** Même réponse pour un code inconnu, un lien désactivé ou une campagne arrêtée. */
+    /**
+     * Même réponse pour un code inconnu, un lien désactivé ou une campagne arrêtée.
+     */
     private static ResourceNotFoundException linkNotFound() {
         return new ResourceNotFoundException("Lien introuvable");
     }

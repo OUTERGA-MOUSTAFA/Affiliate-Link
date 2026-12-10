@@ -70,7 +70,7 @@ class CommissionRecorderTest {
         when(campaignBudgetRepository.findByIdForUpdate(CAMPAIGN_ID)).thenReturn(Optional.of(budget));
         when(commissionRepository.save(any(Commission.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        recorder.record(campaign, PARTICIPATION_ID, CLICK_ID, CONVERSION_ID);
+        recorder.create(campaign, PARTICIPATION_ID, CLICK_ID, CONVERSION_ID);
 
         assertThat(budget.getEngaged()).isEqualByComparingTo("1000.00");
         ArgumentCaptor<Commission> saved = ArgumentCaptor.forClass(Commission.class);
@@ -89,7 +89,7 @@ class CommissionRecorderTest {
         when(campaignBudgetRepository.findByIdForUpdate(CAMPAIGN_ID)).thenReturn(Optional.of(budget("1000.00", "0")));
         when(commissionRepository.save(any(Commission.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        recorder.record(campaign, PARTICIPATION_ID, CLICK_ID, null);
+        recorder.create(campaign, PARTICIPATION_ID, CLICK_ID, null);
 
         InOrder order = inOrder(calculator, budgetInitializer, campaignBudgetRepository, commissionRepository);
         order.verify(calculator).amountFor(campaign);
@@ -104,7 +104,7 @@ class CommissionRecorderTest {
         when(calculator.amountFor(campaign)).thenReturn(FIFTY);
         when(campaignBudgetRepository.findByIdForUpdate(CAMPAIGN_ID)).thenReturn(Optional.of(budget));
 
-        assertThatThrownBy(() -> recorder.record(campaign, PARTICIPATION_ID, CLICK_ID, CONVERSION_ID))
+        assertThatThrownBy(() -> recorder.create(campaign, PARTICIPATION_ID, CLICK_ID, CONVERSION_ID))
                 .isInstanceOf(ConflictException.class)
                 .hasMessage(CommissionRecorder.BUDGET_EXHAUSTED);
         assertThat(budget.getEngaged()).isEqualByComparingTo("960.00");
@@ -115,7 +115,7 @@ class CommissionRecorderTest {
     void aRefusedModelLocksNothing() {
         when(calculator.amountFor(campaign)).thenThrow(new ConflictException("CPA_PERCENT"));
 
-        assertThatThrownBy(() -> recorder.record(campaign, PARTICIPATION_ID, CLICK_ID, CONVERSION_ID))
+        assertThatThrownBy(() -> recorder.create(campaign, PARTICIPATION_ID, CLICK_ID, CONVERSION_ID))
                 .isInstanceOf(ConflictException.class);
         verifyNoInteractions(budgetInitializer, campaignBudgetRepository, commissionRepository);
     }
@@ -125,7 +125,7 @@ class CommissionRecorderTest {
         when(calculator.amountFor(campaign)).thenReturn(FIFTY);
         when(campaignBudgetRepository.findByIdForUpdate(CAMPAIGN_ID)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> recorder.record(campaign, PARTICIPATION_ID, CLICK_ID, CONVERSION_ID))
+        assertThatThrownBy(() -> recorder.create(campaign, PARTICIPATION_ID, CLICK_ID, CONVERSION_ID))
                 .isInstanceOf(IllegalStateException.class);
     }
 
@@ -135,5 +135,26 @@ class CommissionRecorderTest {
         ReflectionTestUtils.setField(budget, "total", new BigDecimal(total));
         ReflectionTestUtils.setField(budget, "engaged", new BigDecimal(engaged));
         return budget;
+    }
+
+        @Test
+    void aCpcClickWithoutEnoughBudgetCreatesNothingAndThrowsNothing() {
+        CampaignBudget budget = budget("1000.00", "960.00");
+        when(calculator.amountFor(campaign)).thenReturn(FIFTY);
+        when(campaignBudgetRepository.findByIdForUpdate(CAMPAIGN_ID)).thenReturn(Optional.of(budget));
+
+        assertThat(recorder.createIfBudgetAllows(campaign, PARTICIPATION_ID, CLICK_ID)).isEmpty();
+        assertThat(budget.getEngaged()).isEqualByComparingTo("960.00");
+        verify(commissionRepository, never()).save(any());
+    }
+
+    @Test
+    void aCpcClickWithEnoughBudgetCreatesACommissionWithoutConversion() {
+        when(calculator.amountFor(campaign)).thenReturn(FIFTY);
+        when(campaignBudgetRepository.findByIdForUpdate(CAMPAIGN_ID)).thenReturn(Optional.of(budget("1000.00", "0")));
+        when(commissionRepository.save(any(Commission.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        assertThat(recorder.createIfBudgetAllows(campaign, PARTICIPATION_ID, CLICK_ID))
+                .hasValueSatisfying(commission -> assertThat(commission.getConversionId()).isNull());
     }
 }

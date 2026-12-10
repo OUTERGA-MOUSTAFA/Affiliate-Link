@@ -3,10 +3,11 @@ package com.affiliateLink.affiliate.internal.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
-import org.hibernate.exception.ConstraintViolationException;
 
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -18,6 +19,7 @@ import java.time.ZoneId;
 import java.util.Optional;
 import java.util.UUID;
 
+import org.hibernate.exception.ConstraintViolationException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -25,6 +27,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import com.affiliateLink.affiliate.internal.dto.PostbackRequest;
@@ -41,10 +44,6 @@ import com.affiliateLink.common.ResourceNotFoundException;
 import com.affiliateLink.offer.CampaignInfo;
 import com.affiliateLink.offer.OfferApi;
 
-import static org.mockito.Mockito.verifyNoInteractions;
-import org.springframework.security.access.AccessDeniedException;
-import com.affiliateLink.common.ResourceNotFoundException;
-
 @ExtendWith(MockitoExtension.class)
 class PostbackServiceTest {
 
@@ -58,7 +57,7 @@ class PostbackServiceTest {
     private static final Duration THIRTY_DAYS = Duration.ofDays(30);
     private static final LocalDateTime NOW = LocalDateTime.ofInstant(INSTANT, ZONE);
     private static final long KARIM = 21L;
-
+    
     @Mock
     ClickRepository clickRepository;
     @Mock
@@ -67,13 +66,14 @@ class PostbackServiceTest {
     OfferApi offerApi;
     @Mock
     ConversionRepository conversionRepository;
-
+    @Mock
+    CommissionRecorder commissionRecorder;
     private PostbackServiceImpl postbackService;
 
     @BeforeEach
     void setUp() {
         postbackService = new PostbackServiceImpl(conversionRepository, clickRepository, participationRepository,
-                offerApi, Clock.fixed(INSTANT, ZONE), THIRTY_DAYS);
+                offerApi, commissionRecorder, Clock.fixed(INSTANT, ZONE), THIRTY_DAYS);
     }
 
     @Test
@@ -215,12 +215,10 @@ class PostbackServiceTest {
                 .isInstanceOf(ConflictException.class);
     }
 
-    /**
-     * Un clic de « age » sur une campagne de cet advertiser, avec ce modèle de
-     * rémunération.
-     */
+    /** Un clic de « age » sur une campagne de cet advertiser, avec ce modèle de rémunération. */
     private void givenAClick(long campaignId, long owner, String payoutModel, Duration age) {
         Click click = new Click(1L, "a".repeat(64), true, NOW.minus(age));
+        ReflectionTestUtils.setField(click, "id", CLICK_ID);   // simule l'UUID généré par Hibernate
         Participation participation = new Participation(campaignId, 12L, "aB3dE5gH7j");
         when(clickRepository.findById(CLICK_ID)).thenReturn(Optional.of(click));
         when(participationRepository.findById(1L)).thenReturn(Optional.of(participation));
@@ -240,4 +238,29 @@ class PostbackServiceTest {
                 new BigDecimal("1000.00"), payoutModel, new BigDecimal("50.00"), "ACTIVE", "https://shop.ma/creme");
     }
 
+    @Test
+    void aCreatedConversionIsPaidByACommissionInTheSameTransaction() {
+        givenNothingDeclaredYet(SALMA);
+        givenSalmasCpaClick(Duration.ofDays(1));
+        when(conversionRepository.saveAndFlush(any(Conversion.class))).thenAnswer(inv -> {
+            Conversion conversion = inv.getArgument(0);
+            ReflectionTestUtils.setField(conversion, "id", 99L);
+            return conversion;
+        });
+
+        postbackService.declare(SALMA, CMD_1001);
+
+        verify(commissionRecorder).create(any(CampaignInfo.class), eq(1L), eq(CLICK_ID), eq(99L));
+    }
+
+    @Test
+    void anExhaustedBudgetRefusesTheDeclaration() {
+        givenNothingDeclaredYet(SALMA);
+        givenSalmasCpaClick(Duration.ofDays(1));
+        when(conversionRepository.saveAndFlush(any(Conversion.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(commissionRecorder.create(any(), any(), any(), any())).thenThrow(new ConflictException("Budget épuisé"));
+
+        assertThatThrownBy(() -> postbackService.declare(SALMA, CMD_1001))
+                .isInstanceOf(ConflictException.class).hasMessage("Budget épuisé");
+    }
 }
