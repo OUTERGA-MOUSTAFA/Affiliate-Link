@@ -3,6 +3,8 @@ package com.affiliateLink.affiliate.internal.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -26,6 +28,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import com.affiliateLink.affiliate.internal.entity.Click;
+import com.affiliateLink.affiliate.internal.entity.Commission;
 import com.affiliateLink.affiliate.internal.entity.Participation;
 import com.affiliateLink.affiliate.internal.repository.ClickRepository;
 import com.affiliateLink.affiliate.internal.repository.ParticipationRepository;
@@ -50,6 +53,7 @@ class ClickServiceTest {
     @Mock OfferApi offerApi;
     @Mock IpHasher ipHasher;
     @Mock BillableClickPolicy billableClickPolicy;
+    @Mock CommissionRecorder commissionRecorder;
 
     private ClickServiceImpl clickService;
     private Participation participation;
@@ -57,7 +61,7 @@ class ClickServiceTest {
     @BeforeEach
     void setUp() {
         clickService = new ClickServiceImpl(participationRepository, clickRepository, offerApi, ipHasher,
-                billableClickPolicy, Clock.fixed(INSTANT, ZONE));
+                billableClickPolicy, Clock.fixed(INSTANT, ZONE), commissionRecorder);
         participation = new Participation(7L, 12L, CODE);
         ReflectionTestUtils.setField(participation, "id", 1L);
     }
@@ -164,5 +168,55 @@ class ClickServiceTest {
     private CampaignInfo campaign(String status, String landingUrl) {
         return new CampaignInfo(7L, 3L, 20L, "Crème solaire", LocalDate.of(2026, 12, 1), LocalDate.of(2027, 1, 1),
                 new BigDecimal("1000.00"), "CPA_FIXED", new BigDecimal("50.00"), status, landingUrl);
+    }
+
+    // ---------- CPC : commission du clic facturable ----------
+
+    @Test
+    void aBillableCpcClickCreatesACommission() {
+        givenAnActiveCpcLink();
+        when(billableClickPolicy.isBillable(1L, HASH, NOW)).thenReturn(true);
+        when(commissionRecorder.createIfBudgetAllows(any(CampaignInfo.class), eq(1L), eq(CLICK_ID)))
+                .thenReturn(Optional.of(mock(Commission.class)));
+
+        clickService.registerClick(CODE, IP);
+
+        verify(commissionRecorder).createIfBudgetAllows(any(CampaignInfo.class), eq(1L), eq(CLICK_ID));
+    }
+
+    @Test
+    void aRepeatedCpcClickCreatesNoCommission() {
+        givenAnActiveCpcLink();
+        when(billableClickPolicy.isBillable(1L, HASH, NOW)).thenReturn(false);
+
+        clickService.registerClick(CODE, IP);
+
+        verifyNoInteractions(commissionRecorder);
+    }
+
+    @Test
+    void aCpcClickWithoutBudgetStillRedirects() {
+        givenAnActiveCpcLink();
+        when(billableClickPolicy.isBillable(1L, HASH, NOW)).thenReturn(true);
+        when(commissionRecorder.createIfBudgetAllows(any(CampaignInfo.class), eq(1L), eq(CLICK_ID)))
+                .thenReturn(Optional.empty());
+
+        URI redirect = clickService.registerClick(CODE, IP);
+
+        assertThat(redirect.getQuery()).isEqualTo("aff_click_id=" + CLICK_ID);
+        verify(clickRepository).save(any(Click.class));
+    }
+
+    private void givenAnActiveCpcLink() {
+        when(participationRepository.findByCodeAndActiveTrue(CODE)).thenReturn(Optional.of(participation));
+        when(offerApi.getCampaign(7L)).thenReturn(Optional.of(new CampaignInfo(7L, 3L, 20L, "Sérum éclat",
+                LocalDate.of(2026, 12, 1), LocalDate.of(2027, 1, 1), new BigDecimal("1000.00"), "CPC",
+                new BigDecimal("400.00"), "ACTIVE", "https://shop.ma/serum")));
+        when(ipHasher.hash(IP)).thenReturn(HASH);
+        when(clickRepository.save(any(Click.class))).thenAnswer(invocation -> {
+            Click click = invocation.getArgument(0);
+            ReflectionTestUtils.setField(click, "id", CLICK_ID);   // simule l'UUID généré par Hibernate
+            return click;
+        });
     }
 }

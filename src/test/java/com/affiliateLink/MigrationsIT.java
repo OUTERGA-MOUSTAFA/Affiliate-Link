@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
@@ -34,10 +35,8 @@ class MigrationsIT {
         List<String> versions = strings(
                 "SELECT version FROM flyway_schema_history WHERE success = true ORDER BY installed_rank");
 
-        assertThat(versions).contains("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15"); // ajoute
-                                                                                                                        // les
-                                                                                                                        // suivantes
-                                                                                                                        // ici
+        assertThat(versions).contains("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15",
+                "16", "17"); // ajoute les suivantes ici
         assertThat(strings("SELECT CAST(COUNT(*) AS varchar) FROM flyway_schema_history WHERE success = false"))
                 .containsExactly("0");
     }
@@ -338,13 +337,172 @@ class MigrationsIT {
         return insertClick(participationId, true);
     }
 
-    private void insertConversion(UUID clickId, long advertiserId, String orderId, String type) {
-        em.createNativeQuery(
-                "INSERT INTO affiliate_conversions (click_id, advertiser_id, order_id, type) VALUES (?, ?, ?, ?)")
+    private long insertConversion(UUID clickId, long advertiserId, String orderId, String type) {
+        return ((Number) em.createNativeQuery("""
+                INSERT INTO affiliate_conversions (click_id, advertiser_id, order_id, type)
+                VALUES (?, ?, ?, ?) RETURNING id""")
                 .setParameter(1, clickId)
                 .setParameter(2, advertiserId)
                 .setParameter(3, orderId)
                 .setParameter(4, type)
+                .getSingleResult()).longValue();
+    }
+
+    // ---------- affiliate_commissions ----------
+
+    @Test
+    void aNewCommissionIsPendingWithoutReason() {
+        UUID clickId = aClick();
+        insertCommission(clickId, null, "400.00");
+
+        Object[] row = (Object[]) em.createNativeQuery(
+                "SELECT status, reason FROM affiliate_commissions WHERE click_id = ?")
+                .setParameter(1, clickId).getSingleResult();
+        assertThat(row[0]).isEqualTo("EN_ATTENTE");
+        assertThat(row[1]).isNull();
+    }
+
+    @ParameterizedTest(name = "montant refusé : {0}")
+    @CsvSource({ "0", "-50.00" })
+    void aCommissionAmountIsPositive(String amount) {
+        UUID clickId = aClick();
+
+        assertThatThrownBy(() -> insertCommission(clickId, null, amount))
+                .isInstanceOf(PersistenceException.class)
+                .rootCause().hasMessageContaining("ck_affiliate_commissions_amount");
+    }
+
+    @Test
+    void aCommissionHasAKnownStatus() {
+        UUID clickId = aClick();
+        insertCommission(clickId, null, "400.00");
+
+        assertThatThrownBy(() -> setCommissionStatus(clickId, "PAYEE", null))
+                .isInstanceOf(PersistenceException.class)
+                .rootCause().hasMessageContaining("ck_affiliate_commissions_status");
+    }
+
+    @Test
+    void aRefusedCommissionNeedsAReason() {
+        UUID clickId = aClick();
+        insertCommission(clickId, null, "400.00");
+
+        assertThatThrownBy(() -> setCommissionStatus(clickId, "REFUSEE", null))
+                .rootCause().hasMessageContaining("ck_affiliate_commissions_reason");
+    }
+
+    @Test
+    void onlyARefusedCommissionHasAReason() {
+        UUID clickId = aClick();
+        insertCommission(clickId, null, "400.00");
+
+        assertThatThrownBy(() -> setCommissionStatus(clickId, "VALIDEE", "commande annulée"))
+                .rootCause().hasMessageContaining("ck_affiliate_commissions_reason");
+    }
+
+    @Test
+    void aRefusedCommissionWithAReasonIsAccepted() {
+        UUID clickId = aClick();
+        insertCommission(clickId, null, "400.00");
+
+        assertThatCode(() -> setCommissionStatus(clickId, "REFUSEE", "commande annulée"))
+                .doesNotThrowAnyException();
+    }
+
+    @Test
+    void aConversionPaysOnlyOneCommission() {
+        UUID clickId = aClick();
+        long conversionId = insertConversion(clickId, 1L, "CMD-1001", "SALE");
+        insertCommission(clickId, conversionId, "50.00");
+
+        assertThatThrownBy(() -> insertCommission(clickId, conversionId, "50.00"))
+                .rootCause().hasMessageContaining("uk_affiliate_commissions_conversion");
+    }
+
+    @Test
+    void aCpcClickPaysOnlyOneCommission() {
+        UUID clickId = aClick();
+        insertCommission(clickId, null, "400.00");
+
+        assertThatThrownBy(() -> insertCommission(clickId, null, "400.00"))
+                .rootCause().hasMessageContaining("uq_affiliate_commissions_cpc_click");
+    }
+
+    @Test
+    void twoSalesOnTheSameClickPayTwoCommissions() {
+        UUID clickId = aClick();
+        long cmd1001 = insertConversion(clickId, 1L, "CMD-1001", "SALE");
+        long cmd1002 = insertConversion(clickId, 1L, "CMD-1002", "SALE");
+
+        assertThatCode(() -> {
+            insertCommission(clickId, cmd1001, "50.00");
+            insertCommission(clickId, cmd1002, "50.00");
+        }).doesNotThrowAnyException();
+    }
+
+    private void insertCommission(UUID clickId, Long conversionId, String amount) {
+        em.createNativeQuery("""
+                INSERT INTO affiliate_commissions (participation_id, click_id, conversion_id, amount)
+                SELECT participation_id, id, ?, CAST(? AS NUMERIC) FROM affiliate_clicks WHERE id = ?""")
+                .setParameter(1, conversionId)
+                .setParameter(2, amount)
+                .setParameter(3, clickId)
+                .executeUpdate();
+    }
+
+    private void setCommissionStatus(UUID clickId, String status, String reason) {
+        em.createNativeQuery("UPDATE affiliate_commissions SET status = ?, reason = ? WHERE click_id = ?")
+                .setParameter(1, status)
+                .setParameter(2, reason)
+                .setParameter(3, clickId)
+                .executeUpdate();
+    }
+
+        // ---------- affiliate_campaign_budgets ----------
+
+    @Test
+    void aNewBudgetStartsWithNothingEngaged() {
+        em.createNativeQuery("INSERT INTO affiliate_campaign_budgets (campaign_id, total) VALUES (7, 1000.00)")
+                .executeUpdate();
+
+        Object engaged = em.createNativeQuery("SELECT engaged FROM affiliate_campaign_budgets WHERE campaign_id = 7")
+                .getSingleResult();
+        assertThat(new BigDecimal(engaged.toString())).isEqualByComparingTo("0");
+    }
+
+    @Test
+    void theBudgetCanBeEngagedUpToTheTotal() {
+        assertThatCode(() -> insertBudget(7L, "1000.00", "1000.00")).doesNotThrowAnyException();
+    }
+
+    @Test
+    void theBudgetIsNeverExceeded() {
+        assertThatThrownBy(() -> insertBudget(7L, "1000.00", "1000.01"))
+                .rootCause().hasMessageContaining("ck_affiliate_campaign_budgets_not_exceeded");
+    }
+
+    @ParameterizedTest(name = "total refusé : {0}")
+    @CsvSource({ "0", "-100.00" })
+    void aBudgetTotalIsPositive(String total) {
+         // total = 0 : seule ck_total est violée (0 <= 0 respecte not_exceeded).
+        // Un total négatif violerait aussi not_exceeded, testée avant (ordre alphabétique des noms).
+        assertThatThrownBy(() -> insertBudget(7L, "0", "0"))
+                .rootCause().hasMessageContaining("ck_affiliate_campaign_budgets_total");
+    }
+
+    @Test
+    void theEngagedAmountIsNeverNegative() {
+        assertThatThrownBy(() -> insertBudget(7L, "1000.00", "-1"))
+                .rootCause().hasMessageContaining("ck_affiliate_campaign_budgets_engaged");
+    }
+
+    private void insertBudget(long campaignId, String total, String engaged) {
+        em.createNativeQuery("""
+                INSERT INTO affiliate_campaign_budgets (campaign_id, total, engaged)
+                VALUES (?, CAST(? AS NUMERIC), CAST(? AS NUMERIC))""")
+                .setParameter(1, campaignId)
+                .setParameter(2, total)
+                .setParameter(3, engaged)
                 .executeUpdate();
     }
 }
