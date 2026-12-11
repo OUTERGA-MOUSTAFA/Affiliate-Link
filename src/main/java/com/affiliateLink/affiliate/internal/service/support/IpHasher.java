@@ -1,4 +1,4 @@
-package com.affiliateLink.affiliate.internal.service;
+package com.affiliateLink.affiliate.internal.service.support;
 
 import java.security.GeneralSecurityException;
 import java.util.Base64;

@@ -23,6 +23,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import com.affiliateLink.affiliate.internal.entity.Participation;
 import com.affiliateLink.affiliate.internal.repository.ParticipationRepository;
 import com.affiliateLink.affiliate.internal.service.impliments.ParticipationServiceImpl;
+import com.affiliateLink.affiliate.internal.service.support.AffiliateCodeGenerator;
 import com.affiliateLink.common.ConflictException;
 import com.affiliateLink.common.ResourceNotFoundException;
 import com.affiliateLink.offer.CampaignInfo;
