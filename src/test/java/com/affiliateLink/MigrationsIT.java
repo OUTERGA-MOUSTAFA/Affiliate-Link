@@ -484,7 +484,9 @@ class MigrationsIT {
     @ParameterizedTest(name = "total refusé : {0}")
     @CsvSource({ "0", "-100.00" })
     void aBudgetTotalIsPositive(String total) {
-        assertThatThrownBy(() -> insertBudget(7L, total, "0"))
+         // total = 0 : seule ck_total est violée (0 <= 0 respecte not_exceeded).
+        // Un total négatif violerait aussi not_exceeded, testée avant (ordre alphabétique des noms).
+        assertThatThrownBy(() -> insertBudget(7L, "0", "0"))
                 .rootCause().hasMessageContaining("ck_affiliate_campaign_budgets_total");
     }
 
