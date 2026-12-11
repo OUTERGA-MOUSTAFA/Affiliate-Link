@@ -1,4 +1,4 @@
-package com.affiliateLink.affiliate.internal.service;
+package com.affiliateLink.affiliate.internal.service.support;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -6,6 +6,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.util.Base64;
 
 import org.junit.jupiter.api.Test;
+
+import com.affiliateLink.affiliate.internal.service.support.IpHasher;
 
 class IpHasherTest {
 

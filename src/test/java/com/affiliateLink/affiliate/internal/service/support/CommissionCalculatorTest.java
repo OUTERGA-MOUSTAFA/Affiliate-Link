@@ -1,4 +1,4 @@
-package com.affiliateLink.affiliate.internal.service;
+package com.affiliateLink.affiliate.internal.service.support;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
+import com.affiliateLink.affiliate.internal.service.support.CommissionCalculator;
 import com.affiliateLink.common.ConflictException;
 import com.affiliateLink.offer.CampaignInfo;
 

@@ -1,4 +1,4 @@
-package com.affiliateLink.affiliate.internal.service;
+package com.affiliateLink.affiliate.internal.service.support;
 
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -14,6 +14,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.affiliateLink.affiliate.internal.repository.CampaignBudgetRepository;
+import com.affiliateLink.affiliate.internal.service.support.CampaignBudgetInitializer;
 import com.affiliateLink.offer.CampaignInfo;
 
 @ExtendWith(MockitoExtension.class)

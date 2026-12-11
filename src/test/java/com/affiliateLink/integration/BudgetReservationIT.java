@@ -18,7 +18,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import com.affiliateLink.affiliate.internal.service.CommissionRecorder;
+import com.affiliateLink.affiliate.internal.service.support.CommissionRecorder;
 import com.affiliateLink.common.ConflictException;
 import com.affiliateLink.offer.CampaignInfo;
 

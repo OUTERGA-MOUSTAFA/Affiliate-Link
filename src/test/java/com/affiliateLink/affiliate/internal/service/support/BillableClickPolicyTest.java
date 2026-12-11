@@ -1,4 +1,4 @@
-package com.affiliateLink.affiliate.internal.service;
+package com.affiliateLink.affiliate.internal.service.support;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -14,6 +14,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.affiliateLink.affiliate.internal.repository.ClickRepository;
+import com.affiliateLink.affiliate.internal.service.support.BillableClickPolicy;
 
 @ExtendWith(MockitoExtension.class)
 class BillableClickPolicyTest {

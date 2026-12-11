@@ -5,6 +5,8 @@ import java.time.LocalDateTime;
 import java.util.Objects;
 import java.util.UUID;
 
+import com.affiliateLink.common.InvalidStatusTransitionException;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -15,12 +17,15 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
 /**
- * Rémunération d'un publisher : un clic facturable (CPC, conversionId null) ou une conversion (CPL, CPA).
+ * Rémunération d'un publisher : un clic facturable (CPC, conversionId null) ou
+ * une conversion (CPL, CPA).
  * Naît EN_ATTENTE ; son montant a été réservé dans le budget de la campagne.
  */
 @Entity
 @Table(name = "affiliate_commissions")
 public class Commission {
+
+    static final int MAX_REASON_LENGTH = 255; // reason VARCHAR(255) dans V16
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -56,27 +61,81 @@ public class Commission {
             LocalDateTime createdAt) {
         this.participationId = Objects.requireNonNull(participationId, "participationId");
         this.clickId = Objects.requireNonNull(clickId, "clickId");
-        this.conversionId = conversionId;                        // null en CPC
+        this.conversionId = conversionId; // null en CPC
         this.amount = Objects.requireNonNull(amount, "amount");
         this.createdAt = Objects.requireNonNull(createdAt, "createdAt");
-        this.status = CommissionStatus.EN_ATTENTE;               // « une commission naît au statut EN_ATTENTE »
+        this.status = CommissionStatus.EN_ATTENTE; // « une commission naît au statut EN_ATTENTE »
     }
 
-    public Long getId() { return id; }
+    public void validate() {
+        requirePending(CommissionStatus.VALIDEE);
+        status = CommissionStatus.VALIDEE;
+    }
 
-    public Long getParticipationId() { return participationId; }
+    /**
+     * EN_ATTENTE → REFUSEE, avec un motif obligatoire (scénario 5.2).
+     * Le montant doit ensuite être rendu au budget de la campagne (service).
+     *
+     * @throws IllegalArgumentException motif absent, vide ou trop long
+     */
+    public void refuse(String reason) {
+        requirePending(CommissionStatus.REFUSEE);
+        String cleaned = (reason == null) ? "" : reason.strip();
+        if (cleaned.isEmpty()) {
+            throw new IllegalArgumentException("Un motif est obligatoire pour refuser une commission");
+        }
+        if (cleaned.length() > MAX_REASON_LENGTH) {
+            throw new IllegalArgumentException("Le motif dépasse " + MAX_REASON_LENGTH + " caractères");
+        }
+        this.reason = cleaned;
+        this.status = CommissionStatus.REFUSEE;
+    }
 
-    public UUID getClickId() { return clickId; }
+    public boolean isPending() {
+        return status == CommissionStatus.EN_ATTENTE;
+    }
 
-    public Long getConversionId() { return conversionId; }
+    /**
+     * Une commission validée ou refusée ne change plus de statut (scénario 5.2.5).
+     */
+    private void requirePending(CommissionStatus target) {
+        if (!isPending()) {
+            throw new InvalidStatusTransitionException(
+                    "Une commission " + status + " ne peut plus passer à " + target);
+        }
+    }
 
-    public BigDecimal getAmount() { return amount; }
+    public Long getId() {
+        return id;
+    }
 
-    public CommissionStatus getStatus() { return status; }
+    public Long getParticipationId() {
+        return participationId;
+    }
 
-    public String getReason() { return reason; }
+    public UUID getClickId() {
+        return clickId;
+    }
 
-    public LocalDateTime getCreatedAt() { return createdAt; }
+    public Long getConversionId() {
+        return conversionId;
+    }
+
+    public BigDecimal getAmount() {
+        return amount;
+    }
+
+    public CommissionStatus getStatus() {
+        return status;
+    }
+
+    public String getReason() {
+        return reason;
+    }
+
+    public LocalDateTime getCreatedAt() {
+        return createdAt;
+    }
 
     @Override
     public String toString() {

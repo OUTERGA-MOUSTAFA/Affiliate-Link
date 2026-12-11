@@ -1,4 +1,4 @@
-package com.affiliateLink.affiliate.internal.service;
+package com.affiliateLink.affiliate.internal.service.support;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
