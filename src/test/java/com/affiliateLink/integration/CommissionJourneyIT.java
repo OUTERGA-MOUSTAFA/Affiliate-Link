@@ -14,6 +14,15 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.event.ApplicationEvents;
 import org.springframework.test.context.event.RecordApplicationEvents;
 
+import static java.util.concurrent.TimeUnit.SECONDS;
+
+import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+
 import com.affiliateLink.common.BudgetEpuise;
 
 /**
@@ -83,5 +92,56 @@ class CommissionJourneyIT extends AbstractIntegrationTest {
         return jdbcTemplate.queryForObject(
                 "SELECT total - engaged FROM affiliate_campaign_budgets WHERE campaign_id = ?",
                 BigDecimal.class, campaignId);
+    }
+
+        /** Une déclaration qui attend le signal de départ, puis renvoie le statut HTTP. */
+        //Callable submit à deux version: Runnable o Callable
+    private Callable<Integer> declareWhenReleased(CountDownLatch start, long advertiser, UUID clickId,
+            String orderId) {
+        return () -> {
+            start.await();
+            return declare(advertiser, clickId, orderId).andReturn().getResponse().getStatus();// katleh lina exception
+        };
+    }
+
+    private BigDecimal totalCommissions(long campaignId) {
+        return jdbcTemplate.queryForObject("""
+                SELECT COALESCE(SUM(c.amount), 0) FROM affiliate_commissions c
+                JOIN affiliate_participations p ON p.id = c.participation_id
+                WHERE p.campaign_id = ?""", BigDecimal.class, campaignId);
+    }
+
+
+        // ---------- Scénario 4.3 : deux déclarations simultanées sur la fin du budget ----------
+
+    @Test
+    void twoSimultaneousSalesOnTheLast50MadOneIs201TheOther409() throws Exception {
+        long salma = activeAdvertiser("Salma Cosmetics");
+        long cremeSolaire = activeCampaign(salma, "Crème solaire", "CPA_FIXED", "50.00");
+        String amineLink = joinAndGetCode(cremeSolaire, activePublisher());
+        for (int i = 1; i <= 19; i++) {   // 19 × 50 = 950 engagés : il reste 50 MAD, une seule commission
+            declare(salma, clickOn(amineLink), "CMD-" + (1000 + i)).andExpect(status().isCreated());
+        }
+        UUID firstVisitor = clickOn(amineLink);
+        UUID secondVisitor = clickOn(amineLink);
+
+        CountDownLatch start = new CountDownLatch(1);
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            Future<Integer> cmd2001 = pool.submit(declareWhenReleased(start, salma, firstVisitor, "CMD-2001"));
+            Future<Integer> cmd2002 = pool.submit(declareWhenReleased(start, salma, secondVisitor, "CMD-2002"));
+            start.countDown();   // les deux partent en même temps
+
+            assertThat(List.of(cmd2001.get(10, SECONDS), cmd2002.get(10, SECONDS)))
+                    .containsExactlyInAnyOrder(201, 409);
+        } finally {
+            pool.shutdownNow();
+        }
+
+        assertThat(totalCommissions(cremeSolaire)).isEqualByComparingTo("1000.00");   // jamais au-delà
+        assertThat(remaining(cremeSolaire)).isEqualByComparingTo("0.00");
+        // la déclaration refusée est annulée en entier, conversion comprise
+        assertThat(count("SELECT COUNT(*) FROM affiliate_conversions WHERE order_id IN ('CMD-2001', 'CMD-2002')"))
+                .isEqualTo(1);
     }
 }
