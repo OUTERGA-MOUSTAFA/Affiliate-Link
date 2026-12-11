@@ -67,6 +67,20 @@ public class CampaignBudget {
         engaged = engaged.add(amount);
     }
 
+    /**
+     * Rend un montant au budget (commission refusée). À appeler sur une ligne
+     * verrouillée (findByIdForUpdate).
+     */
+    public void release(BigDecimal amount) {
+        if (amount.signum() <= 0) {
+            throw new IllegalArgumentException("Le montant libéré doit être positif");
+        }
+        if (amount.compareTo(engaged) > 0) {
+            throw new IllegalStateException("Libération supérieure au montant engagé sur la campagne " + campaignId);
+        }
+        engaged = engaged.subtract(amount);
+    }
+
     @Override
     public String toString() {
         return "CampaignBudget[campaignId=" + campaignId + ", total=" + total + ", engaged=" + engaged + "]";
