@@ -8,6 +8,7 @@ import java.util.UUID;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -16,12 +17,15 @@ import com.affiliateLink.affiliate.internal.entity.CampaignBudget;
 import com.affiliateLink.affiliate.internal.entity.Commission;
 import com.affiliateLink.affiliate.internal.repository.CampaignBudgetRepository;
 import com.affiliateLink.affiliate.internal.repository.CommissionRepository;
+import com.affiliateLink.common.BudgetEpuise;
 import com.affiliateLink.common.ConflictException;
 import com.affiliateLink.offer.CampaignInfo;
 
 /**
- * Réserve le montant d'une commission dans le budget de la campagne, sous verrou, et crée la commission.
- * Tout se passe dans la transaction de l'appelant (clic CPC ou postback) : un refus annule tout.
+ * Réserve le montant d'une commission dans le budget de la campagne, sous
+ * verrou, et crée la commission.
+ * Tout se passe dans la transaction de l'appelant (clic CPC ou postback) : un
+ * refus annule tout.
  */
 @Component
 public class CommissionRecorder {
@@ -34,23 +38,26 @@ public class CommissionRecorder {
     private final CampaignBudgetRepository campaignBudgetRepository;
     private final CommissionRepository commissionRepository;
     private final Clock clock;
+    private final ApplicationEventPublisher eventPublisher;
 
     public CommissionRecorder(CommissionCalculator calculator, CampaignBudgetInitializer budgetInitializer,
             CampaignBudgetRepository campaignBudgetRepository, CommissionRepository commissionRepository,
-            Clock clock) {
+            Clock clock, ApplicationEventPublisher eventPublisher) {
         this.calculator = calculator;
         this.budgetInitializer = budgetInitializer;
         this.campaignBudgetRepository = campaignBudgetRepository;
         this.commissionRepository = commissionRepository;
         this.clock = clock;
+        this.eventPublisher = eventPublisher;
     }
 
-        /**
+    /**
      * Postback (CPL, CPA) : crée la commission ou refuse.
      *
      * @param conversionId la conversion qui vient d'être créée
-     * @throws ConflictException budget insuffisant (409 « Budget épuisé ») : toute la transaction est annulée,
-     *         conversion comprise
+     * @throws ConflictException budget insuffisant (409 « Budget épuisé ») : toute
+     *                           la transaction est annulée,
+     *                           conversion comprise
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public Commission create(CampaignInfo campaign, Long participationId, UUID clickId, Long conversionId) {
@@ -59,19 +66,26 @@ public class CommissionRecorder {
     }
 
     /**
-     * Clic facturable (CPC) : crée la commission si le budget le permet, sinon rien.
-     * Aucune exception pour un budget insuffisant : la transaction du clic reste valide et le visiteur
-     * est redirigé (une exception traversant ce proxy marquerait la transaction rollback-only).
+     * Clic facturable (CPC) : crée la commission si le budget le permet, sinon
+     * rien.
+     * Aucune exception pour un budget insuffisant : la transaction du clic reste
+     * valide et le visiteur
+     * est redirigé (une exception traversant ce proxy marquerait la transaction
+     * rollback-only).
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public Optional<Commission> createIfBudgetAllows(CampaignInfo campaign, Long participationId, UUID clickId) {
         return reserve(campaign, participationId, clickId, null);
     }
 
-    /** Montant, initialisation, verrou, vérification, réservation et commission. Vide si le budget est insuffisant. */
+    /**
+     * Montant, initialisation, verrou, vérification, réservation et commission.
+     * Vide si le budget est insuffisant.
+     */
     private Optional<Commission> reserve(CampaignInfo campaign, Long participationId, UUID clickId,
             Long conversionId) {
-        // 1. Le montant d'abord : un refus (CPA_PERCENT) ne doit verrouiller aucun budget
+        // 1. Le montant d'abord : un refus (CPA_PERCENT) ne doit verrouiller aucun
+        // budget
         BigDecimal amount = calculator.amountFor(campaign);
 
         // 2. La ligne existe (première commission de la campagne)
@@ -84,15 +98,24 @@ public class CommissionRecorder {
         // 4. Vérifier puis réserver
         if (!budget.canEngage(amount)) {
             log.info("Commission refusée : budget épuisé pour la campagne {}", campaign.id());
-            return Optional.empty();// c'est budget makafish 
+            return Optional.empty();
         }
-        budget.engage(amount);   // UPDATE au COMMIT (entité gérée)
+        budget.engage(amount); // UPDATE au COMMIT (entité gérée)
 
         // 5. La commission, dans la même transaction
         Commission commission = commissionRepository.save(
                 new Commission(participationId, clickId, conversionId, amount, LocalDateTime.now(clock)));
         log.info("Commission {} de {} réservée sur la campagne {} (restant {})",
                 commission.getId(), amount, campaign.id(), budget.remaining());
+
+        // 6. Ce qui reste ne paie plus une commission : on le signale (offer met la
+        // campagne en pause, US8).
+        // Publié dans la transaction : annulé avec elle, délivré aux listeners après le
+        // COMMIT
+        if (budget.remaining().compareTo(amount) < 0) {
+            log.info("Budget épuisé pour la campagne {} (restant {})", campaign.id(), budget.remaining());
+            eventPublisher.publishEvent(new BudgetEpuise(campaign.id()));
+        }
         return Optional.of(commission);
     }
 }

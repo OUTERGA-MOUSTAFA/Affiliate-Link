@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -26,6 +27,7 @@ import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.beans.BeanUtils;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import com.affiliateLink.affiliate.internal.entity.CampaignBudget;
@@ -33,6 +35,7 @@ import com.affiliateLink.affiliate.internal.entity.Commission;
 import com.affiliateLink.affiliate.internal.entity.CommissionStatus;
 import com.affiliateLink.affiliate.internal.repository.CampaignBudgetRepository;
 import com.affiliateLink.affiliate.internal.repository.CommissionRepository;
+import com.affiliateLink.common.BudgetEpuise;
 import com.affiliateLink.common.ConflictException;
 import com.affiliateLink.offer.CampaignInfo;
 
@@ -47,20 +50,35 @@ class CommissionRecorderTest {
     private static final Instant INSTANT = Instant.parse("2026-12-10T12:00:00Z");
     private static final BigDecimal FIFTY = new BigDecimal("50.00");
 
-    @Mock CommissionCalculator calculator;
-    @Mock CampaignBudgetInitializer budgetInitializer;
-    @Mock CampaignBudgetRepository campaignBudgetRepository;
-    @Mock CommissionRepository commissionRepository;
-
+    @Mock
+    CommissionCalculator calculator;
+    @Mock
+    CampaignBudgetInitializer budgetInitializer;
+    @Mock
+    CampaignBudgetRepository campaignBudgetRepository;
+    @Mock
+    CommissionRepository commissionRepository;
+    @Mock
+    ApplicationEventPublisher eventPublisher;
     private CommissionRecorder recorder;
     private final CampaignInfo campaign = new CampaignInfo(CAMPAIGN_ID, 3L, 20L, "Crème solaire",
             LocalDate.of(2026, 12, 1), LocalDate.of(2027, 1, 1), new BigDecimal("1000.00"), "CPA_FIXED", FIFTY,
             "ACTIVE", "https://shop.ma/creme");
 
+    private void givenAmount(String amount) {
+        when(calculator.amountFor(campaign)).thenReturn(new BigDecimal(amount));
+    }
+
+    private void givenBudget(String total, String engaged) {
+        when(campaignBudgetRepository.findByIdForUpdate(CAMPAIGN_ID))
+                .thenReturn(Optional.of(budget(total, engaged)));
+        lenient().when(commissionRepository.save(any(Commission.class))).thenAnswer(inv -> inv.getArgument(0));
+    }
+
     @BeforeEach
     void setUp() {
         recorder = new CommissionRecorder(calculator, budgetInitializer, campaignBudgetRepository,
-                commissionRepository, Clock.fixed(INSTANT, ZONE));
+                commissionRepository, Clock.fixed(INSTANT, ZONE), eventPublisher);
     }
 
     @Test
@@ -137,7 +155,7 @@ class CommissionRecorderTest {
         return budget;
     }
 
-        @Test
+    @Test
     void aCpcClickWithoutEnoughBudgetCreatesNothingAndThrowsNothing() {
         CampaignBudget budget = budget("1000.00", "960.00");
         when(calculator.amountFor(campaign)).thenReturn(FIFTY);
@@ -156,5 +174,47 @@ class CommissionRecorderTest {
 
         assertThat(recorder.createIfBudgetAllows(campaign, PARTICIPATION_ID, CLICK_ID))
                 .hasValueSatisfying(commission -> assertThat(commission.getConversionId()).isNull());
+    }
+
+        // ---------- BudgetEpuise ----------
+
+    @Test
+    void theCommissionThatLeavesLessThanOneMoreCommissionPublishesBudgetEpuise() {
+        givenAmount("400.00");
+        givenBudget("1000.00", "400.00");   // après réservation : 800 engagés, 200 restants < 400
+
+        recorder.create(campaign, PARTICIPATION_ID, CLICK_ID, null);
+
+        verify(eventPublisher).publishEvent(new BudgetEpuise(CAMPAIGN_ID));
+    }
+
+    @Test
+    void enoughForAnotherCommissionPublishesNothing() {
+        givenAmount("400.00");
+        givenBudget("1000.00", "0");        // après réservation : 600 restants ≥ 400
+
+        recorder.create(campaign, PARTICIPATION_ID, CLICK_ID, null);
+
+        verifyNoInteractions(eventPublisher);
+    }
+
+    @Test
+    void exactlyOneMoreCommissionLeftPublishesNothing() {
+        givenAmount("250.00");
+        givenBudget("1000.00", "500.00");   // après réservation : 250 restants = 250 : encore une
+
+        recorder.create(campaign, PARTICIPATION_ID, CLICK_ID, null);
+
+        verifyNoInteractions(eventPublisher);
+    }
+
+    @Test
+    void aRefusedCommissionDoesNotPublishAgain() {
+        givenAmount("400.00");
+        givenBudget("1000.00", "800.00");   // 200 restants : refusée
+
+        assertThat(recorder.createIfBudgetAllows(campaign, PARTICIPATION_ID, CLICK_ID)).isEmpty();
+
+        verifyNoInteractions(eventPublisher);
     }
 }
