@@ -1,5 +1,6 @@
 package com.affiliateLink.offer.internal.listener;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
@@ -60,4 +61,17 @@ class ProfileSuspendedListenerTest {
         verify(campaignRepository).findByOfferAdvertiserIdAndStatus(7L, CampaignStatus.ACTIVE);
         verifyNoMoreInteractions(campaignRepository);
     }
+
+    @Test
+void theSameEventReceivedTwiceIsHarmless() {
+    Campaign campaign = activeCampaign();
+    when(campaignRepository.findByOfferAdvertiserIdAndStatus(7L, CampaignStatus.ACTIVE))
+            .thenReturn(List.of(campaign))   // 1er passage : la campagne est ACTIVE
+            .thenReturn(List.of());          // 2e passage : elle est déjà PAUSED, la requête ne la renvoie plus
+
+    listener.on(new ProfileSuspended(7L));
+    assertDoesNotThrow(() -> listener.on(new ProfileSuspended(7L)));
+
+    assertEquals(CampaignStatus.PAUSED, campaign.getStatus());
+}
 }

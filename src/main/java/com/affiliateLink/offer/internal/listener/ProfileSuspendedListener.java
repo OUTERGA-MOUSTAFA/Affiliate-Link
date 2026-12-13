@@ -11,8 +11,9 @@ import com.affiliateLink.offer.internal.entity.Campaign;
 import com.affiliateLink.offer.internal.entity.CampaignStatus;
 import com.affiliateLink.offer.internal.repository.CampaignRepository;
 import com.affiliateLink.profile.ProfileSuspended;
-@Component 
- class ProfileSuspendedListener {
+
+@Component
+class ProfileSuspendedListener {
 
     private static final Logger log = LoggerFactory.getLogger(ProfileSuspendedListener.class);
     private final CampaignRepository campaignRepository;
@@ -21,7 +22,9 @@ import com.affiliateLink.profile.ProfileSuspended;
         this.campaignRepository = campaignRepository;
     }
 
-    @ApplicationModuleListener// Asynchronous + REQUIRES_NEW ya3ni transaction khasa jdida + AFTER_COMMIT + Event Publication 
+    // Après le COMMIT de la suspension, dans un autre thread et sa propre
+    // transaction (REQUIRES_NEW).
+    @ApplicationModuleListener
     void on(ProfileSuspended event) {
         List<Campaign> active = campaignRepository /*
                                                     * hna kan go lih sir dir select offer o compaign dyale had
