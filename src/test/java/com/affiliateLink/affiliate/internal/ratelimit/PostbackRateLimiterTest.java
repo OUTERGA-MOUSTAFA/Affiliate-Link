@@ -14,6 +14,7 @@ import java.util.concurrent.Future;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import com.affiliateLink.MutableClock;
 import com.affiliateLink.affiliate.internal.config.PostbackProperties;
 
 /** Scénario 7.1 : limite de 5 déclarations par minute. */
