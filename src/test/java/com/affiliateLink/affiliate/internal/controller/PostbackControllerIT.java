@@ -37,12 +37,14 @@ import org.springframework.test.web.servlet.ResultActions;
 import com.affiliateLink.affiliate.internal.dto.PostbackRequest;
 import com.affiliateLink.affiliate.internal.entity.Conversion;
 import com.affiliateLink.affiliate.internal.entity.ConversionType;
+import com.affiliateLink.affiliate.internal.ratelimit.PostbackRateLimiter;
 import com.affiliateLink.affiliate.internal.service.PostbackResult;
 import com.affiliateLink.affiliate.internal.service.PostbackService;
 import com.affiliateLink.common.ConflictException;
 import com.affiliateLink.common.ResourceNotFoundException;
 import com.affiliateLink.profile.CurrentProfile;
 import com.affiliateLink.profile.Role;
+import com.affiliateLink.affiliate.internal.ratelimit.RateLimitDecision;
 
 @WebMvcTest(PostbackController.class)
 @AutoConfigureMockMvc(addFilters = false) // contrôleur seul : hasRole('ADVERTISER') est testé dans PostbackAccessIT
@@ -53,11 +55,16 @@ class PostbackControllerIT {
     private static final String CMD_1001 = """
             {"clickId":"3f1c9a2e-7b4d-4c1a-9e2f-5d6a7b8c9d0e","orderId":"CMD-1001","type":"SALE"}""";
 
-    @Autowired MockMvc mockMvc;
-    @MockitoBean PostbackService postbackService;
+    @MockitoBean
+    PostbackRateLimiter rateLimiter; // la limite elle-même est testée dans PostbackRateLimitJourneyIT
+    @Autowired
+    MockMvc mockMvc;
+    @MockitoBean
+    PostbackService postbackService;
 
     @BeforeEach
     void loggedInAsSalma() {
+        when(rateLimiter.tryAcquire(any())).thenReturn(RateLimitDecision.allow());
         SecurityContextHolder.getContext().setAuthentication(UsernamePasswordAuthenticationToken
                 .authenticated(new CurrentProfile(SALMA, Role.ADVERTISER), null, List.of()));
     }
@@ -168,7 +175,7 @@ class PostbackControllerIT {
     private static Conversion conversion() {
         Conversion conversion = new Conversion(CLICK_ID, SALMA, "CMD-1001", ConversionType.SALE,
                 LocalDateTime.of(2026, 12, 9, 12, 0));
-        ReflectionTestUtils.setField(conversion, "id", 42L);   // simule l'id généré par PostgreSQL
+        ReflectionTestUtils.setField(conversion, "id", 42L); // simule l'id généré par PostgreSQL
         return conversion;
     }
 }

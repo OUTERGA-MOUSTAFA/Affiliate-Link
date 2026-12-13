@@ -2,7 +2,7 @@ package com.affiliateLink.affiliate.internal.ratelimit;
 
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.stereotype.Component;
+
 import org.springframework.web.servlet.HandlerInterceptor;
 
 import com.affiliateLink.common.RateLimitExceededException;
@@ -24,7 +24,6 @@ import jakarta.servlet.http.HttpServletResponse;
  * Limite de débit des postbacks (US7), vérifiée avant la lecture du corps et avant le service :
  * une déclaration refusée (429) n'est pas traitée. Compte aussi les déclarations renvoyées (scénario 7.1.1).
  */
-@Component
 public class PostbackRateLimitInterceptor implements HandlerInterceptor {
 
     private final PostbackRateLimiter limiter;

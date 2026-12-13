@@ -26,44 +26,51 @@ import org.springframework.test.web.servlet.ResultActions;
 import com.affiliateLink.MutableClock;
 
 /**
- * Feature 7 · Limitation du débit du postback : scénario 7.1, de la requête HTTP à PostgreSQL.
- * Limite de 5 déclarations par minute (démonstration) ; horloge pilotée pour avancer d'une minute sans attendre.
+ * Feature 7 · Limitation du débit du postback : scénario 7.1, de la requête
+ * HTTP à PostgreSQL.
+ * Limite de 5 déclarations par minute (démonstration) ; horloge pilotée pour
+ * avancer d'une minute sans attendre.
  */
 @TestPropertySource(properties = "affiliate.postback.rate-limit-per-minute=5")
 @Import(PostbackRateLimitJourneyIT.ControlledClock.class)
 class PostbackRateLimitJourneyIT extends AbstractIntegrationTest {
 
-    /** Remplace la Clock du contexte : limiteur, clics, postbacks et commissions avancent ensemble. */
+    /**
+     * Remplace la Clock du contexte : limiteur, clics, postbacks et commissions
+     * avancent ensemble.
+     */
     @TestConfiguration
     static class ControlledClock {
         @Bean
         @Primary
         MutableClock controlledClock() {
-                       return new MutableClock(Instant.now());
+            return new MutableClock(Instant.now());
         }
     }
 
-    @Autowired MutableClock clock;
+    @Autowired
+    MutableClock clock;
 
     private long salma;
     private long karim;
     private UUID cremeSolaireClick;
     private UUID basketsClick;
+    private long amine;
 
     @BeforeEach
     void givenSalmaAlreadyDeclaredCmd1001() throws Exception {
-        clock.advance(Duration.ofMinutes(1));   // les fenêtres d'un test précédent sont closes
+        clock.advance(Duration.ofMinutes(1)); // les fenêtres d'un test précédent sont closes
 
         salma = activeAdvertiser("Salma Cosmetics");
         karim = activeAdvertiser("Karim Sport");
-        long amine = activePublisher();
+        amine = activePublisher();
         long cremeSolaire = activeCampaign(salma, "Crème solaire", "CPA_FIXED", "50.00");
         long baskets = activeCampaign(karim, "Baskets", "CPA_FIXED", "30.00");
         cremeSolaireClick = clickOn(joinAndGetCode(cremeSolaire, amine));
         basketsClick = clickOn(joinAndGetCode(baskets, amine));
 
-        declare(salma, cremeSolaireClick, "CMD-1001").andExpect(status().isCreated());   // scénario 3.1
-        clock.advance(Duration.ofMinutes(1));   // cette déclaration ne compte pas dans la minute du scénario
+        declare(salma, cremeSolaireClick, "CMD-1001").andExpect(status().isCreated()); // scénario 3.1
+        clock.advance(Duration.ofMinutes(1)); // cette déclaration ne compte pas dans la minute du scénario
     }
 
     // ---------- 7.1.1 : 5 fois 200 ----------
@@ -74,7 +81,7 @@ class PostbackRateLimitJourneyIT extends AbstractIntegrationTest {
             declare(salma, cremeSolaireClick, "CMD-1001").andExpect(status().isOk());
         }
 
-        assertThat(conversions()).isEqualTo(1);   // idempotence : aucune nouvelle conversion
+        assertThat(conversions()).isEqualTo(1); // idempotence : aucune nouvelle conversion
     }
 
     // ---------- 7.1.2 : la sixième, 429 avec Retry-After, non traitée ----------
@@ -88,7 +95,7 @@ class PostbackRateLimitJourneyIT extends AbstractIntegrationTest {
                 .andExpect(problem(HttpStatus.TOO_MANY_REQUESTS))
                 .andExpect(header().string(HttpHeaders.RETRY_AFTER, "48"));
 
-        assertThat(conversionsFor("CMD-1002")).isZero();   // « la déclaration n'est pas traitée »
+        assertThat(conversionsFor("CMD-1002")).isZero(); // « la déclaration n'est pas traitée »
     }
 
     // ---------- 7.1.3 : Karim n'est pas bloqué ----------
@@ -119,14 +126,11 @@ class PostbackRateLimitJourneyIT extends AbstractIntegrationTest {
 
     @Test
     void aPublisherIsNotRateLimitedButStillRefused() throws Exception {
-        long amine = jdbcTemplate.queryForObject(
-                "SELECT publisher_id FROM affiliate_participations LIMIT 1", Long.class);
-
         for (int i = 0; i < 10; i++) {
             anonymousMvc.perform(post("/api/postbacks").with(asPublisher(amine))
-                            .contentType(MediaType.APPLICATION_JSON)
-                            .content(json(cremeSolaireClick, "CMD-1001")))
-                    .andExpect(problem(HttpStatus.FORBIDDEN));   // jamais 429 : il n'est pas compté
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(json(cremeSolaireClick, "CMD-1001")))
+                    .andExpect(problem(HttpStatus.FORBIDDEN)); // jamais 429 : il n'est pas compté
         }
     }
 
