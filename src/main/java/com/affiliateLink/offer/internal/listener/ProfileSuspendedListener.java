@@ -21,7 +21,7 @@ import com.affiliateLink.profile.ProfileSuspended;
         this.campaignRepository = campaignRepository;
     }
 
-    @ApplicationModuleListener
+    @ApplicationModuleListener// Asynchronous + REQUIRES_NEW ya3ni transaction khasa jdida + AFTER_COMMIT + Event Publication 
     void on(ProfileSuspended event) {
         List<Campaign> active = campaignRepository /*
                                                     * hna kan go lih sir dir select offer o compaign dyale had
