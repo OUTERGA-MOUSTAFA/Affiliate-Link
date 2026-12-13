@@ -36,6 +36,7 @@ import com.affiliateLink.offer.CampaignInfo;
 import com.affiliateLink.offer.OfferApi;
 import com.affiliateLink.common.ResourceNotFoundException;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
 @ExtendWith(MockitoExtension.class)
 class StatsServiceTest {
 
@@ -85,8 +86,9 @@ class StatsServiceTest {
 
     @Test
     void thePublisherGetsHisStatsWithThePageInformation() {
+        ParticipationStatsRow amine = amineRow(); // stubbings de la projection terminés d'abord
         when(statsRepository.participationStats(eq(AMINE), any()))
-                .thenReturn(new PageImpl<>(List.of(amineRow()), PageRequest.of(0, 1), 2));
+                .thenReturn(new PageImpl<>(List.of(amine), PageRequest.of(0, 1), 2));
 
         Page<ParticipationStats> page = service.forPublisher(AMINE, PageRequest.of(0, 1));
 
@@ -114,7 +116,9 @@ class StatsServiceTest {
         CampaignInfo nouvelle = campaign(9L, "500.00");
         when(offerApi.campaignsOf(eq(SALMA), any()))
                 .thenReturn(new PageImpl<>(List.of(nouvelle, cremeSolaire), PageRequest.of(0, 20), 2));
-        when(statsRepository.campaignStats(List.of(9L, 7L))).thenReturn(List.of(cremeSolaireRow()));
+        
+        CampaignStatsRow cremeSolaireStats = cremeSolaireRow();
+        when(statsRepository.campaignStats(List.of(9L, 7L))).thenReturn(List.of(cremeSolaireStats));
 
         List<CampaignStats> stats = service.forAdvertiser(SALMA, PageRequest.of(0, 20)).getContent();
 
@@ -186,7 +190,7 @@ class StatsServiceTest {
         assertThat(requestedPage().getPageSize()).isEqualTo(MAX);
     }
 
-        @Test
+    @Test
     void theCommissionsListIsCappedToo() {
         when(commissionRepository.commissionsOfPublisher(eq(AMINE), any())).thenReturn(Page.empty());
 
@@ -198,7 +202,7 @@ class StatsServiceTest {
         assertThat(captor.getValue().getSort().isUnsorted()).isTrue();
     }
 
-        // ---------- détail d'une campagne ----------
+    // ---------- détail d'une campagne ----------
 
     @Test
     void aCampaignWithoutParticipationHasZerosAndItsBudget() {
