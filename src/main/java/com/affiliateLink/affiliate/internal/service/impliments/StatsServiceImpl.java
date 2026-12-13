@@ -20,6 +20,7 @@ import com.affiliateLink.affiliate.internal.repository.CommissionRepository;
 import com.affiliateLink.affiliate.internal.repository.ParticipationStatsRow;
 import com.affiliateLink.affiliate.internal.repository.StatsRepository;
 import com.affiliateLink.affiliate.internal.service.StatsService;
+import com.affiliateLink.common.ResourceNotFoundException;
 import com.affiliateLink.offer.CampaignInfo;
 import com.affiliateLink.offer.OfferApi;
 
@@ -83,5 +84,15 @@ public class StatsServiceImpl implements StatsService {
     @Override
     public Page<PublisherCommission> commissionsOf(Long publisherId, Pageable pageable) {
         return commissionRepository.commissionsOfPublisher(publisherId, capped(pageable));
+    }
+
+    @Override
+    public CampaignStats forCampaign(Long campaignId) {
+        CampaignInfo campaign = offerApi.getCampaign(campaignId)
+                .orElseThrow(() -> new ResourceNotFoundException("Campagne introuvable"));
+        return statsRepository.campaignStats(List.of(campaignId)).stream()
+                .findFirst()
+                .map(row -> row.toStats(campaign.budget()))
+                .orElseGet(() -> withoutActivity(campaign)); // aucune participation : des zéros
     }
 }

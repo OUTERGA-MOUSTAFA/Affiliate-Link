@@ -22,4 +22,7 @@ public interface StatsService {
 
     // Commissions du publisher, refusées comprises avec leur motif
     Page<PublisherCommission> commissionsOf(Long publisherId, Pageable pageable);
+
+    // Indicateurs d'une seule campagne ; la propriété est vérifiée avant (@PreAuthorize).
+    CampaignStats forCampaign(Long campaignId);
 }
