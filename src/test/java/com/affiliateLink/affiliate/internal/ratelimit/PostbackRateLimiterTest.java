@@ -2,7 +2,6 @@ package com.affiliateLink.affiliate.internal.ratelimit;
 
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.assertj.core.api.Assertions.assertThat;
-import com.affiliateLink.affiliate.internal.ratelimit.PostbackRateLimiter;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
