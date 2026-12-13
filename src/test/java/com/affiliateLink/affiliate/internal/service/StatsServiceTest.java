@@ -28,6 +28,7 @@ import org.springframework.data.domain.Sort;
 import com.affiliateLink.affiliate.internal.dto.CampaignStats;
 import com.affiliateLink.affiliate.internal.dto.ParticipationStats;
 import com.affiliateLink.affiliate.internal.repository.CampaignStatsRow;
+import com.affiliateLink.affiliate.internal.repository.CommissionRepository;
 import com.affiliateLink.affiliate.internal.repository.ParticipationStatsRow;
 import com.affiliateLink.affiliate.internal.repository.StatsRepository;
 import com.affiliateLink.affiliate.internal.service.impliments.StatsServiceImpl;
@@ -47,10 +48,13 @@ class StatsServiceTest {
     OfferApi offerApi;
 
     private StatsServiceImpl service;
+    @Mock
+    CommissionRepository commissionRepository;
 
     @BeforeEach
     void setUp() {
-        service = new StatsServiceImpl(statsRepository, offerApi, MAX);
+        // service = new StatsServiceImpl(statsRepository, offerApi, MAX);
+        service = new StatsServiceImpl(statsRepository, commissionRepository, offerApi, MAX);
     }
 
     // ---------- taille maximale et tri ----------
@@ -179,5 +183,17 @@ class StatsServiceTest {
 
         assertThat(requestedPage().getPageNumber()).isZero();
         assertThat(requestedPage().getPageSize()).isEqualTo(MAX);
+    }
+
+        @Test
+    void theCommissionsListIsCappedToo() {
+        when(commissionRepository.commissionsOfPublisher(eq(AMINE), any())).thenReturn(Page.empty());
+
+        service.commissionsOf(AMINE, PageRequest.of(0, 5_000, Sort.by("amount")));
+
+        ArgumentCaptor<Pageable> captor = ArgumentCaptor.forClass(Pageable.class);
+        verify(commissionRepository).commissionsOfPublisher(eq(AMINE), captor.capture());
+        assertThat(captor.getValue().getPageSize()).isEqualTo(MAX);
+        assertThat(captor.getValue().getSort().isUnsorted()).isTrue();
     }
 }

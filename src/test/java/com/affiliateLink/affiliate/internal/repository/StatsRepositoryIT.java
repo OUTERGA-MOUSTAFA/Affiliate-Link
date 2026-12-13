@@ -16,11 +16,14 @@ import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 
+import static org.assertj.core.api.Assertions.tuple;
 import com.affiliateLink.PostgresTestConfiguration;
 import com.affiliateLink.affiliate.internal.dto.CampaignStats;
 import com.affiliateLink.affiliate.internal.dto.ParticipationStats;
+import com.affiliateLink.affiliate.internal.dto.PublisherCommission;
 import com.affiliateLink.affiliate.internal.entity.Click;
 import com.affiliateLink.affiliate.internal.entity.Commission;
+import com.affiliateLink.affiliate.internal.entity.CommissionStatus;
 import com.affiliateLink.affiliate.internal.entity.Conversion;
 import com.affiliateLink.affiliate.internal.entity.ConversionType;
 import com.affiliateLink.affiliate.internal.entity.Participation;
@@ -28,9 +31,12 @@ import com.affiliateLink.affiliate.internal.entity.Participation;
 import jakarta.persistence.EntityManager;
 
 /**
- * Scénario 6.1 : après 2.1, 2.2, 4.1, 5.1 et 5.2, sur « Crème solaire » (campagne 7) :
- * 3 clics dont 1 non facturable, 2 conversions (CMD-1001 validée, CMD-1002 refusée), 50 MAD engagés sur 1 000.
- * Youssef a un clic sur « Baskets » (campagne 8) : il ne doit apparaître ni chez Amine, ni chez Salma.
+ * Scénario 6.1 : après 2.1, 2.2, 4.1, 5.1 et 5.2, sur « Crème solaire »
+ * (campagne 7) :
+ * 3 clics dont 1 non facturable, 2 conversions (CMD-1001 validée, CMD-1002
+ * refusée), 50 MAD engagés sur 1 000.
+ * Youssef a un clic sur « Baskets » (campagne 8) : il ne doit apparaître ni
+ * chez Amine, ni chez Salma.
  */
 @DataJpaTest(properties = "spring.jpa.hibernate.ddl-auto=validate")
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
@@ -44,13 +50,20 @@ class StatsRepositoryIT {
     private static final long BASKETS = 8L;
     private static final LocalDateTime T0 = LocalDateTime.of(2026, 12, 12, 10, 0);
 
-    @Autowired StatsRepository statsRepository;
-    @Autowired ParticipationRepository participationRepository;
-    @Autowired ClickRepository clickRepository;
-    @Autowired ConversionRepository conversionRepository;
-    @Autowired CommissionRepository commissionRepository;
-    @Autowired CampaignBudgetRepository campaignBudgetRepository;
-    @Autowired EntityManager em;
+    @Autowired
+    StatsRepository statsRepository;
+    @Autowired
+    ParticipationRepository participationRepository;
+    @Autowired
+    ClickRepository clickRepository;
+    @Autowired
+    ConversionRepository conversionRepository;
+    @Autowired
+    CommissionRepository commissionRepository;
+    @Autowired
+    CampaignBudgetRepository campaignBudgetRepository;
+    @Autowired
+    EntityManager em;
 
     private long amineParticipation;
 
@@ -85,15 +98,15 @@ class StatsRepositoryIT {
     void amineSeesThreeClicksTwoConversionsAnd50MadValidated() {
         Page<ParticipationStatsRow> page = statsRepository.participationStats(AMINE, PageRequest.of(0, 20));
 
-        assertThat(page.getTotalElements()).isEqualTo(1);               // pas la participation de Youssef
+        assertThat(page.getTotalElements()).isEqualTo(1); // pas la participation de Youssef
         ParticipationStats stats = page.getContent().get(0).toStats();
         assertThat(stats.participationId()).isEqualTo(amineParticipation);
         assertThat(stats.code()).isEqualTo("aB3dE5gH7j");
-        assertThat(stats.clicks()).isEqualTo(3);                        // pas 6 : pas de produit cartésien
+        assertThat(stats.clicks()).isEqualTo(3); // pas 6 : pas de produit cartésien
         assertThat(stats.nonBillableClicks()).isEqualTo(1);
         assertThat(stats.conversions()).isEqualTo(2);
         assertThat(stats.commissions().validated()).isEqualByComparingTo("50.00");
-        assertThat(stats.commissions().refused()).isEqualByComparingTo("50.00");   // pas 150
+        assertThat(stats.commissions().refused()).isEqualByComparingTo("50.00"); // pas 150
         assertThat(stats.commissions().pending()).isEqualByComparingTo("0");
         assertThat(stats.commissions().gains()).isEqualByComparingTo("50.00");
     }
@@ -130,7 +143,7 @@ class StatsRepositoryIT {
     void salmaSeesTheSameIndicatorsAnd50MadEngagedOn1000() {
         List<CampaignStatsRow> rows = statsRepository.campaignStats(List.of(CREME_SOLAIRE));
 
-        assertThat(rows).hasSize(1);                                     // pas « Baskets »
+        assertThat(rows).hasSize(1); // pas « Baskets »
         CampaignStats stats = rows.get(0).toStats(new BigDecimal("1000.00"));
         assertThat(stats.campaignId()).isEqualTo(CREME_SOLAIRE);
         assertThat(stats.clicks()).isEqualTo(3);
@@ -161,5 +174,44 @@ class StatsRepositoryIT {
         Conversion conversion = conversionRepository.save(
                 new Conversion(clickId, SALMA, orderId, ConversionType.SALE, T0.plusMinutes(5)));
         return new Commission(participationId, clickId, conversion.getId(), new BigDecimal("50.00"), T0.plusMinutes(5));
+    }
+
+    // ---------- Scénario 6.1.1 : la commission refusée apparaît avec son motif
+    // ----------
+
+    @Test
+    void amineSeesHisRefusedCommissionWithItsReason() {
+        Page<PublisherCommission> page = commissionRepository.commissionsOfPublisher(AMINE, PageRequest.of(0, 20));
+
+        assertThat(page.getTotalElements()).isEqualTo(2); // pas la commission de Youssef
+        assertThat(page.getContent())
+                .extracting(PublisherCommission::status, PublisherCommission::reason,
+                        PublisherCommission::countedInGains)
+                .containsExactlyInAnyOrder(
+                        tuple(CommissionStatus.VALIDEE, null, true),
+                        tuple(CommissionStatus.REFUSEE, "commande annulée", false));
+        assertThat(page.getContent()).allMatch(c -> c.campaignId().equals(CREME_SOLAIRE));
+    }
+
+    @Test
+    void theListAndTheTotalsTellTheSameGains() {
+        BigDecimal countedInList = commissionRepository.commissionsOfPublisher(AMINE, PageRequest.of(0, 20))
+                .getContent().stream()
+                .filter(PublisherCommission::countedInGains)
+                .map(PublisherCommission::amount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        BigDecimal gains = statsRepository.participationStats(AMINE, PageRequest.of(0, 20))
+                .getContent().get(0).toStats().commissions().gains();
+
+        assertThat(countedInList).isEqualByComparingTo(gains); // 50.00 des deux côtés
+    }
+
+    @Test
+    void aPublisherWithoutCommissionGetsAnEmptyPage() {
+        Page<PublisherCommission> page = commissionRepository.commissionsOfPublisher(YOUSSEF, PageRequest.of(0, 20));
+
+        assertThat(page.getContent()).isEmpty();
+        assertThat(page.getTotalElements()).isZero();
     }
 }

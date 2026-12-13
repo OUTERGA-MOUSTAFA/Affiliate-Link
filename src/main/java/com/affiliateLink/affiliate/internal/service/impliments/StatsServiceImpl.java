@@ -14,7 +14,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.affiliateLink.affiliate.internal.dto.CampaignStats;
 import com.affiliateLink.affiliate.internal.dto.ParticipationStats;
+import com.affiliateLink.affiliate.internal.dto.PublisherCommission;
 import com.affiliateLink.affiliate.internal.repository.CampaignStatsRow;
+import com.affiliateLink.affiliate.internal.repository.CommissionRepository;
 import com.affiliateLink.affiliate.internal.repository.ParticipationStatsRow;
 import com.affiliateLink.affiliate.internal.repository.StatsRepository;
 import com.affiliateLink.affiliate.internal.service.StatsService;
@@ -28,10 +30,12 @@ public class StatsServiceImpl implements StatsService {
     private final StatsRepository statsRepository;
     private final OfferApi offerApi;
     private final int maxPageSize;
+    private final CommissionRepository commissionRepository;
 
-    public StatsServiceImpl(StatsRepository statsRepository, OfferApi offerApi,
-            @Value("${spring.data.web.pageable.max-page-size:100}") int maxPageSize) {
+    public StatsServiceImpl(StatsRepository statsRepository, CommissionRepository commissionRepository,
+            OfferApi offerApi, @Value("${spring.data.web.pageable.max-page-size:100}") int maxPageSize) {
         this.statsRepository = statsRepository;
+        this.commissionRepository = commissionRepository;
         this.offerApi = offerApi;
         this.maxPageSize = maxPageSize;
     }
@@ -63,7 +67,8 @@ public class StatsServiceImpl implements StatsService {
         });
     }
 
-    //Taille plafonnée, tri ignoré : l'ordre est fixé dans les requêtes (pagination stable).
+    // Taille plafonnée, tri ignoré : l'ordre est fixé dans les requêtes (pagination
+    // stable).
     private Pageable capped(Pageable pageable) {
         if (pageable == null || pageable.isUnpaged()) {
             return PageRequest.of(0, maxPageSize); // jamais « tout » : une page de taille maximale
@@ -73,5 +78,10 @@ public class StatsServiceImpl implements StatsService {
 
     private CampaignStats withoutActivity(CampaignInfo campaign) {
         return new CampaignStats(campaign.id(), 0, 0, 0, null, null, campaign.budget());
+    }
+
+    @Override
+    public Page<PublisherCommission> commissionsOf(Long publisherId, Pageable pageable) {
+        return commissionRepository.commissionsOfPublisher(publisherId, capped(pageable));
     }
 }
