@@ -3,6 +3,10 @@ package com.affiliateLink.common;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import static com.affiliateLink.ProblemDetailMatchers.detailContains;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import org.springframework.http.HttpHeaders;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -52,6 +56,10 @@ class GlobalExceptionHandlerTest {
         @GetMapping("/test/not-found")
         void notFound() {
             throw new ResourceNotFoundException("x");
+        }
+                @GetMapping("/test/too-many")
+        void tooMany() {
+            throw new RateLimitExceededException(48);
         }
 
         @GetMapping("/test/conflict")
@@ -105,5 +113,20 @@ class GlobalExceptionHandlerTest {
         mockMvc.perform(get("/test/denied"))
                 .andExpect(problem(HttpStatus.FORBIDDEN))
                 .andExpect(detail("Accès refusé"));                  // pas l'expression interne
+    }
+
+        @Test
+    void aRateLimitReturns429WithRetryAfterInSeconds() throws Exception {
+        mockMvc.perform(get("/test/too-many"))
+                .andExpect(problem(HttpStatus.TOO_MANY_REQUESTS))
+                .andExpect(header().string(HttpHeaders.RETRY_AFTER, "48"))
+                .andExpect(detailContains("48"));
+    }
+
+    @Test
+    void aRateLimitIsNotSwallowedByTheCatchAll500() throws Exception {
+        // RateLimitExceededException hérite de RuntimeException : le handler le plus précis gagne
+        mockMvc.perform(get("/test/too-many"))
+                .andExpect(status().isTooManyRequests());
     }
 }
