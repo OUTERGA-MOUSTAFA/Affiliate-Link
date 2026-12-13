@@ -52,3 +52,5 @@ affiliate:
   ip-secret: ${AFFILIATE_IP_SECRET}   # clé HMAC (base64, 32 octets min.)
   billable-click-window: ${AFFILIATE_BILLABLE_CLICK_WINDOW:10m}   # règle des 10 minutes
   attribution-window: ${AFFILIATE_ATTRIBUTION_WINDOW:30d}         # âge maximal d'un clic déclaré (postback)
+  postback:
+    rate-limit-per-minute: ${AFFILIATE_POSTBACK_RATE_LIMIT_PER_MINUTE:5}   # 5 pour la démonstration (US7)

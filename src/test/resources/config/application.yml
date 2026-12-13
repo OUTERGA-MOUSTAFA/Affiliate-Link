@@ -3,3 +3,5 @@ jwt:
   refresh-purge-cron: "-"        # pas de tâche planifiée pendant les tests
 affiliate:
   ip-secret: dGVzdC1pcC1zZWNyZXQtYWZmaWxpYXRlbGluay1obWFjLTI1NiE=   # test uniquement
+  postback:
+    rate-limit-per-minute: 1000   # assez haut pour les scénarios ; la limite a ses propres tests (US7)
