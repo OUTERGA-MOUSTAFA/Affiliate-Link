@@ -9,7 +9,10 @@ import com.affiliateLink.offer.internal.repository.CampaignRepository;
 import org.springframework.transaction.annotation.Transactional;
 
 import org.springframework.data.domain.Page;
-import  org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+
 @Service
 @Transactional(readOnly = true)
 public class OfferApiImpl implements OfferApi {
@@ -25,9 +28,16 @@ public class OfferApiImpl implements OfferApi {
         return campaignRepository.findById(campaignId).map(OfferApiImpl::toInfo);
     }
 
+    // La plus récente d'abord ; offer choisit l'ordre (stable pour la pagination),
+    // le tri demandé est ignoré.
+
     @Override
     public Page<CampaignInfo> campaignsOf(Long advertiserId, Pageable pageable) {
-        return campaignRepository.findByOfferAdvertiserId(advertiserId, pageable).map(OfferApiImpl::toInfo);
+        Sort newestFirst = Sort.by(Sort.Direction.DESC, "id");
+        Pageable ordered = pageable.isPaged()
+                ? PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), newestFirst)
+                : Pageable.unpaged(newestFirst);
+        return campaignRepository.findByOfferAdvertiserId(advertiserId, ordered).map(OfferApiImpl::toInfo);
     }
 
     /** L'offre est LAZY : appelé dans la transaction (readOnly) de la classe. */

@@ -2,6 +2,9 @@ package com.affiliateLink.offer.internal.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
@@ -10,9 +13,11 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.*;
 
 import com.affiliateLink.offer.CampaignInfo;
 import com.affiliateLink.offer.internal.entity.Campaign;
@@ -51,5 +56,18 @@ class OfferApiImplTest {
         assertEquals("CPC", info.payoutModel());
         assertEquals("DRAFT", info.status());
         assertEquals("https://vpn.example.com", info.landingUrl());
+    }
+
+        @Test
+    void campaignsOfAreNewestFirstWhateverTheRequestedSort() {
+        when(campaignRepository.findByOfferAdvertiserId(eq(3L), any())).thenReturn(Page.empty());
+
+        offerApi.campaignsOf(3L, PageRequest.of(2, 20, Sort.by("name")));
+
+        ArgumentCaptor<Pageable> captor = ArgumentCaptor.forClass(Pageable.class);
+        verify(campaignRepository).findByOfferAdvertiserId(eq(3L), captor.capture());
+        assertEquals(2, captor.getValue().getPageNumber());
+        assertEquals(20, captor.getValue().getPageSize());
+        assertEquals(Sort.by(Sort.Direction.DESC, "id"), captor.getValue().getSort());
     }
 }
