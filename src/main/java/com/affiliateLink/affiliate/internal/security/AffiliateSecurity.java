@@ -28,19 +28,35 @@ public class AffiliateSecurity {
     }
 
     /**
-     * true si la commission appartient à une campagne de cet advertiser, ou si elle n'existe pas :
-     * le service répondra alors 404 (choix de l'API : 404 = inexistante, 403 = à quelqu'un d'autre).
-     * Données incohérentes (participation ou campagne introuvable) : false, par prudence.
+     * true si la commission appartient à une campagne de cet advertiser, ou si elle
+     * n'existe pas :
+     * le service répondra alors 404 (choix de l'API : 404 = inexistante, 403 = à
+     * quelqu'un d'autre).
+     * Données incohérentes (participation ou campagne introuvable) : false, par
+     * prudence.
      */
     public boolean isCommissionOwner(Long commissionId, CurrentProfile current) {
         if (commissionId == null || current == null) {
-            return false;   // fail closed
+            return false; // fail closed
         }
         return commissionRepository.findById(commissionId)
                 .map(commission -> participationRepository.findById(commission.getParticipationId())
                         .flatMap(participation -> offerApi.getCampaign(participation.getCampaignId()))
                         .map(campaign -> current.id().equals(campaign.advertiserId()))
-                        .orElse(false))           // participation ou campagne introuvable : refus
-                .orElse(true);                    // commission inexistante : le service répondra 404
+                        .orElse(false)) // participation ou campagne introuvable : refus
+                .orElse(true); // commission inexistante : le service répondra 404
+    }
+    
+    // true si la campagne appartient à cet advertiser, ou si elle n'existe pas (le
+    // service répondra 404), comme isCommissionOwner. Passe par OfferApi : jamais
+    // par un bean interne d'offer.
+
+    public boolean isCampaignOwner(Long campaignId, CurrentProfile current) {
+        if (campaignId == null || current == null) {
+            return false; // fail closed
+        }
+        return offerApi.getCampaign(campaignId)
+                .map(campaign -> current.id().equals(campaign.advertiserId()))
+                .orElse(true);
     }
 }
