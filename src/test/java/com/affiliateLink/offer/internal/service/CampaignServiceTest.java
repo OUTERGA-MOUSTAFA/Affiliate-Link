@@ -5,22 +5,27 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Optional;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import com.affiliateLink.common.ConflictException;
 import com.affiliateLink.common.InvalidStatusTransitionException;
 import com.affiliateLink.common.ResourceNotFoundException;
+import com.affiliateLink.offer.CampagneMiseEnPause;
+import com.affiliateLink.offer.CampagneMiseEnPause.Motif;
 import com.affiliateLink.offer.internal.dto.CampaignCreateRequest;
 import com.affiliateLink.offer.internal.entity.Campaign;
 import com.affiliateLink.offer.internal.entity.CampaignStatus;
@@ -47,7 +52,7 @@ class CampaignServiceTest {
     ProfileApi profileApi;
 
     // ---- الـ service الحقيقي، كيتحقن فيه الممثلين ----
-    @InjectMocks
+    @Mock ApplicationEventPublisher events;
     CampaignServiceImpl campaignService;
     private final LocalDate today = LocalDate.now();
 
@@ -67,6 +72,12 @@ class CampaignServiceTest {
         offer.addCampaign(c);
         ReflectionTestUtils.setField(c, "id", id); // فـ الـ test ما كاينش database تعطي id
         return c;
+    }
+
+    @BeforeEach
+    void setUp() {
+        campaignService = new CampaignServiceImpl(campaignRepository, offerRepository, campaignMapper,
+                profileApi, new CampaignLifecycle(events));
     }
 
     // ---- create() ----
@@ -127,6 +138,7 @@ class CampaignServiceTest {
         assertEquals(CampaignStatus.PAUSED, old.getStatus());
         assertEquals(CampaignStatus.ACTIVE, next.getStatus());
         verify(campaignRepository).saveAndFlush(old); // كتكتب قبل
+        verify(events).publishEvent(new CampagneMiseEnPause(old.getId() , "PAUSED", Motif.REMPLACEMENT));
     }
 
     @Test
@@ -144,5 +156,7 @@ class CampaignServiceTest {
                 () -> campaignService.changeStatus(1L, CampaignStatus.ACTIVE));
 
         verify(campaignRepository, never()).saveAndFlush(any());
+
+        verifyNoInteractions(events);
     }
 }

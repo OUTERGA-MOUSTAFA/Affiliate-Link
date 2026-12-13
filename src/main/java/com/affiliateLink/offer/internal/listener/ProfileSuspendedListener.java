@@ -7,9 +7,11 @@ import org.slf4j.LoggerFactory;
 import org.springframework.modulith.events.ApplicationModuleListener;
 import org.springframework.stereotype.Component;
 
+import com.affiliateLink.offer.CampagneMiseEnPause.Motif;
 import com.affiliateLink.offer.internal.entity.Campaign;
 import com.affiliateLink.offer.internal.entity.CampaignStatus;
 import com.affiliateLink.offer.internal.repository.CampaignRepository;
+import com.affiliateLink.offer.internal.service.CampaignLifecycle;
 import com.affiliateLink.profile.ProfileSuspended;
 
 @Component
@@ -17,9 +19,11 @@ class ProfileSuspendedListener {
 
     private static final Logger log = LoggerFactory.getLogger(ProfileSuspendedListener.class);
     private final CampaignRepository campaignRepository;
+    private final CampaignLifecycle campaignLifecycle;
 
-    ProfileSuspendedListener(CampaignRepository campaignRepository) {
+    ProfileSuspendedListener(CampaignRepository campaignRepository, CampaignLifecycle campaignLifecycle) {
         this.campaignRepository = campaignRepository;
+        this.campaignLifecycle = campaignLifecycle;
     }
 
     // Après le COMMIT de la suspension, dans un autre thread et sa propre
@@ -32,7 +36,9 @@ class ProfileSuspendedListener {
                                                     */
                 .findByOfferAdvertiserIdAndStatus(event.profileId(), CampaignStatus.ACTIVE);
 
-        active.forEach(Campaign::pause);// hna katgolih dez 3la kela compaign o dir liha pause
+        active.forEach(campaign -> campaignLifecycle.pause(campaign, Motif.SUSPENSION_ADVERTISER));// hna katgolih dez
+                                                                                                   // 3la kela compaign
+                                                                                                   // o dir liha pause
         log.info("Advertiser {} suspended: {} campaign(s) paused", event.profileId(), active.size());
     }
 }

@@ -10,6 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.affiliateLink.common.ConflictException;
 import com.affiliateLink.common.InvalidStatusTransitionException;
 import com.affiliateLink.common.ResourceNotFoundException;
+import com.affiliateLink.offer.CampagneMiseEnPause.Motif;
 import com.affiliateLink.offer.internal.dto.CampaignCreateRequest;
 import com.affiliateLink.offer.internal.dto.CampaignResponse;
 import com.affiliateLink.offer.internal.entity.Campaign;
@@ -18,8 +19,12 @@ import com.affiliateLink.offer.internal.entity.Offer;
 import com.affiliateLink.offer.internal.mapper.CampaignMapper;
 import com.affiliateLink.offer.internal.repository.CampaignRepository;
 import com.affiliateLink.offer.internal.repository.OfferRepository;
+
 import com.affiliateLink.offer.internal.service.CampaignService;
 import com.affiliateLink.profile.ProfileApi;
+
+import com.affiliateLink.offer.internal.service.CampaignLifecycle;
+import com.affiliateLink.offer.CampagneMiseEnPause.Motif;
 
 @Service
 @Transactional(readOnly = true) // les Queries li ghadare fhad class ghir dyale select safe.
@@ -33,8 +38,11 @@ public class CampaignServiceImpl implements CampaignService {
     private final CampaignMapper campaignMapper;
     private final ProfileApi profileApi;
 
+    private final CampaignLifecycle campaignLifecycle;
+
     public CampaignServiceImpl(CampaignRepository campaignRepository, OfferRepository offerRepository,
-            CampaignMapper campaignMapper, ProfileApi profileApi) {
+            CampaignMapper campaignMapper, ProfileApi profileApi, CampaignLifecycle campaignLifecycle) {
+        this.campaignLifecycle = campaignLifecycle;
 
         this.campaignRepository = campaignRepository;
         this.offerRepository = offerRepository;
@@ -76,8 +84,8 @@ public class CampaignServiceImpl implements CampaignService {
         try {
             switch (targeStatus) {
                 case ACTIVE -> activate(campaign);
-                case PAUSED -> campaign.pause();
-                case ENDED -> campaign.end();
+                case PAUSED -> campaignLifecycle.pause(campaign, Motif.MANUEL);
+                case ENDED -> campaignLifecycle.end(campaign, Motif.MANUEL);
                 default -> throw new InvalidStatusTransitionException("A campaign cannot go back to " + targeStatus);
             }
         } catch (InvalidStatusTransitionException e) {
@@ -93,7 +101,7 @@ public class CampaignServiceImpl implements CampaignService {
         campaignRepository.findByOfferIdAndStatus(campaign.getOffer().getId(), CampaignStatus.ACTIVE)
                 .filter(current -> !current.getId().equals(campaign.getId()))
                 .ifPresent(current -> {
-                    current.pause();
+                    campaignLifecycle.pause(current, Motif.REMPLACEMENT); // l'ancienne campagne est annoncée
                     campaignRepository.saveAndFlush(current); // إلى قاعدة البيانات دون الانتظار حتى تنتهي الدالة تعني
                                                               // حفظ التعديلات وإرسالها فوراً
                     // why not save: bc hebernit يحتفظ بالتعديل في الذاكرة (تسمى Persistence
