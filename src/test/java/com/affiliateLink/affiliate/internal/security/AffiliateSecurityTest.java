@@ -108,4 +108,36 @@ class AffiliateSecurityTest {
                 LocalDate.of(2027, 1, 1), new BigDecimal("1000.00"), "CPA_FIXED", new BigDecimal("50.00"),
                 "ACTIVE", "https://shop.ma/creme");
     }
+
+
+        // ---------- isCampaignOwner (détail d'une campagne) ----------
+
+    @Test
+    void salmaOwnsHerCampaign() {
+        when(offerApi.getCampaign(CREME_SOLAIRE)).thenReturn(Optional.of(campaignOf(SALMA.id())));
+
+        assertThat(affiliateSecurity.isCampaignOwner(CREME_SOLAIRE, SALMA)).isTrue();
+    }
+
+    @Test
+    void karimDoesNotOwnSalmasCampaign() {
+        when(offerApi.getCampaign(CREME_SOLAIRE)).thenReturn(Optional.of(campaignOf(SALMA.id())));
+
+        assertThat(affiliateSecurity.isCampaignOwner(CREME_SOLAIRE, KARIM)).isFalse();
+    }
+
+    @Test
+    void anUnknownCampaignIsLetThroughSoThatTheServiceAnswers404() {
+        when(offerApi.getCampaign(99L)).thenReturn(Optional.empty());
+
+        assertThat(affiliateSecurity.isCampaignOwner(99L, KARIM)).isTrue();
+    }
+
+    @Test
+    void withoutCampaignOrProfileTheAnswerIsNo() {
+        assertThat(affiliateSecurity.isCampaignOwner(null, SALMA)).isFalse();
+        assertThat(affiliateSecurity.isCampaignOwner(CREME_SOLAIRE, null)).isFalse();
+
+        verifyNoInteractions(offerApi);
+    }
 }

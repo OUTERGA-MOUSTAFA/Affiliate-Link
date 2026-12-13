@@ -12,7 +12,7 @@ import static org.mockito.Mockito.when;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
-
+import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -34,7 +34,8 @@ import com.affiliateLink.affiliate.internal.repository.StatsRepository;
 import com.affiliateLink.affiliate.internal.service.impliments.StatsServiceImpl;
 import com.affiliateLink.offer.CampaignInfo;
 import com.affiliateLink.offer.OfferApi;
-
+import com.affiliateLink.common.ResourceNotFoundException;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @ExtendWith(MockitoExtension.class)
 class StatsServiceTest {
 
@@ -195,5 +196,27 @@ class StatsServiceTest {
         verify(commissionRepository).commissionsOfPublisher(eq(AMINE), captor.capture());
         assertThat(captor.getValue().getPageSize()).isEqualTo(MAX);
         assertThat(captor.getValue().getSort().isUnsorted()).isTrue();
+    }
+
+        // ---------- détail d'une campagne ----------
+
+    @Test
+    void aCampaignWithoutParticipationHasZerosAndItsBudget() {
+        when(offerApi.getCampaign(7L)).thenReturn(Optional.of(campaign(7L, "1000.00")));
+        when(statsRepository.campaignStats(List.of(7L))).thenReturn(List.of());
+
+        CampaignStats stats = service.forCampaign(7L);
+
+        assertThat(stats.clicks()).isZero();
+        assertThat(stats.budgetTotal()).isEqualByComparingTo("1000.00");
+        assertThat(stats.budgetRemaining()).isEqualByComparingTo("1000.00");
+    }
+
+    @Test
+    void anUnknownCampaignIsNotFound() {
+        when(offerApi.getCampaign(99L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.forCampaign(99L)).isInstanceOf(ResourceNotFoundException.class);
+        verifyNoInteractions(statsRepository);
     }
 }
