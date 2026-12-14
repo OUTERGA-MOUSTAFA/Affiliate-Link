@@ -1,0 +1,9 @@
+[%autowidth.stretch, cols="h,a"]
+|===
+|Base package
+|`com.affiliateLink.profile`
+|Spring components
+|_Services_
+
+* `c.a.p.ProfileApi` (via `c.a.p.internal.service.impliments.ProfileApiImpl`)
+|===

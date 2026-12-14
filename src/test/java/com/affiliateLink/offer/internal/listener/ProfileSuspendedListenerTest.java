@@ -20,6 +20,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import com.affiliateLink.offer.CampagneMiseEnPause;
 import com.affiliateLink.offer.internal.entity.Campaign;
@@ -43,17 +44,18 @@ class ProfileSuspendedListenerTest {
         listener = new ProfileSuspendedListener(campaignRepository, new CampaignLifecycle(events));
     }
 
-    private Campaign activeCampaign() {
+    private Campaign activeCampaign(long id) {
         Campaign c = new Campaign("C", LocalDate.now(), LocalDate.now().plusDays(10),
                 BigDecimal.valueOf(100), PayoutModel.CPC, BigDecimal.valueOf(2));
         c.activate();
+        ReflectionTestUtils.setField(c, "id", id); // l'événement publié exige un id
         return c;
     }
 
     @Test
     void pausesAllActiveCampaignsOfTheSuspendedAdvertiser() {
-        Campaign first = activeCampaign();
-        Campaign second = activeCampaign();
+        Campaign first = activeCampaign(1L);
+        Campaign second = activeCampaign(2L);
         when(campaignRepository.findByOfferAdvertiserIdAndStatus(7L, CampaignStatus.ACTIVE))
                 .thenReturn(List.of(first, second));
 
@@ -81,7 +83,7 @@ class ProfileSuspendedListenerTest {
 
     @Test
     void theSameEventReceivedTwiceIsHarmless() {
-        Campaign campaign = activeCampaign();
+        Campaign campaign = activeCampaign(1L);
         when(campaignRepository.findByOfferAdvertiserIdAndStatus(7L, CampaignStatus.ACTIVE))
                 .thenReturn(List.of(campaign)) // 1er passage : la campagne est ACTIVE
                 .thenReturn(List.of()); // 2e passage : elle est déjà PAUSED, la requête ne la renvoie plus

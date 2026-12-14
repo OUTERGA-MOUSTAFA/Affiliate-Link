@@ -19,6 +19,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import com.affiliateLink.common.BudgetEpuise;
 import com.affiliateLink.offer.CampagneMiseEnPause;
@@ -103,6 +104,7 @@ class BudgetEpuiseListenerTest {
         Campaign campaign = new Campaign("Sérum éclat", LocalDate.now(), LocalDate.now().plusDays(30),
                 new BigDecimal("1000.00"), PayoutModel.CPC, new BigDecimal("400.00"));
         campaign.activate();
+        ReflectionTestUtils.setField(campaign, "id", SERUM_ECLAT); // l'événement publié exige un id
         return campaign;
     }
 }

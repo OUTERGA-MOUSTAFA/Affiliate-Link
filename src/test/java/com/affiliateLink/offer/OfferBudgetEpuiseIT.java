@@ -14,7 +14,10 @@ import com.affiliateLink.common.BudgetEpuise;
 import com.affiliateLink.offer.internal.entity.Campaign;
 import com.affiliateLink.offer.internal.entity.CampaignStatus;
 
-/** US8 : BudgetEpuise, publié par affiliate, met la campagne en pause dans offer (vraie transaction, vrai thread). */
+/**
+ * US8 : BudgetEpuise, publié par affiliate, met la campagne en pause dans offer
+ * (vraie transaction, vrai thread).
+ */
 @ApplicationModuleTest
 @Import(PostgresTestConfiguration.class)
 class OfferBudgetEpuiseIT extends OfferModuleSupportTest {
@@ -31,8 +34,8 @@ class OfferBudgetEpuiseIT extends OfferModuleSupportTest {
                 .andWaitAtMost(WAIT)
                 .andWaitForStateChange(() -> statusOf(serumEclat), status -> status == CampaignStatus.PAUSED)
                 .andVerify(status -> {
-                    assertThat(status).isEqualTo(CampaignStatus.PAUSED);
-                    assertThat(publications(false)).isZero();   // publication marquée terminée
+                    assertThat(publications(BudgetEpuise.class, false)).isZero(); // publication marquée terminée
+                    assertThat(publications(BudgetEpuise.class, true)).isEqualTo(1); // publication marquée terminée
                 });
     }
 
@@ -44,9 +47,10 @@ class OfferBudgetEpuiseIT extends OfferModuleSupportTest {
 
         scenario.publish(new BudgetEpuise(serumEclat))
                 .andWaitAtMost(WAIT)
-                .andWaitForStateChange(() -> publications(true), done -> done == 1)
+                .andWaitForStateChange(() -> publications(BudgetEpuise.class, true), done -> done == 1)
                 .andVerify(done -> {
-                    assertThat(publications(false)).isZero();   // pas de publication bloquée à rejouer
+                    assertThat(publications(BudgetEpuise.class, false)).isZero(); // pas de publication bloquée à
+                                                                                  // rejouer
                     assertThat(statusOf(serumEclat)).isEqualTo(CampaignStatus.PAUSED);
                 });
     }
