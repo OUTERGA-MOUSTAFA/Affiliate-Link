@@ -17,6 +17,7 @@ import com.affiliateLink.offer.internal.repository.CampaignRepository;
 import com.affiliateLink.offer.internal.repository.OfferRepository;
 import com.affiliateLink.offer.internal.service.NotificationSender;
 import com.affiliateLink.profile.ProfileApi;
+import com.affiliateLink.profile.ProfileSuspended;
 
 abstract class OfferModuleSupportTest {
 
@@ -60,10 +61,15 @@ abstract class OfferModuleSupportTest {
         return campaignRepository.findByOfferAdvertiserIdAndStatus(advertiserId, status).size();
     }
 
-    // nombre de publications de ProfileSuspended dans le registre (terminées ou non)
+        /** Publications de cet événement dans le registre, terminées ou non (event_type = nom complet de la classe). */
+    protected long publications(Class<?> eventType, boolean completed) {
+        String sql = "SELECT COUNT(*) FROM event_publication WHERE event_type = ? AND completion_date IS "
+                + (completed ? "NOT NULL" : "NULL");
+        return jdbcTemplate.queryForObject(sql, Long.class, eventType.getName());
+    }
+
+    /** Publications de ProfileSuspended (tests historiques du module). */
     protected long publications(boolean completed) {
-        String sql = "SELECT COUNT(*) FROM event_publication WHERE event_type LIKE '%ProfileSuspended' "
-                + "AND completion_date IS " + (completed ? "NOT NULL" : "NULL");
-        return jdbcTemplate.queryForObject(sql, Long.class);
+        return publications(ProfileSuspended.class, completed);
     }
 }

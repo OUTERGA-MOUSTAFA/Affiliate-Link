@@ -1,0 +1,10 @@
+[%autowidth.stretch, cols="h,a"]
+|===
+|Base package
+|`com.affiliateLink.affiliate`
+|Bean references
+|* `c.a.o.OfferApi` (in Offer)
+* `c.a.p.ProfileApi` (in Profile)
+|Events listened to
+|* `c.a.o.CampagneMiseEnPause` (async) 
+|===

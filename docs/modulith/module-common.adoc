@@ -1,0 +1,7 @@
+[%autowidth.stretch, cols="h,a"]
+|===
+|Base package
+|`com.affiliateLink.common`
+|Spring components
+|* `c.a.c.GlobalExceptionHandler`
+|===

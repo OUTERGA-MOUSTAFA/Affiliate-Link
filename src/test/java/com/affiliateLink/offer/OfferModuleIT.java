@@ -54,7 +54,7 @@ class OfferModuleIT extends OfferModuleSupportTest {
                     assertThat(campaigns(7L, CampaignStatus.PAUSED)).isEqualTo(1);
                     assertThat(campaigns(7L, CampaignStatus.DRAFT)).isEqualTo(1);
                     assertThat(campaigns(7L, CampaignStatus.ENDED)).isEqualTo(1);
-                    assertThat(campaigns(8L, CampaignStatus.ACTIVE)).isEqualTo(1);   // autre advertiser : intact
+                    assertThat(campaigns(8L, CampaignStatus.ACTIVE)).isEqualTo(1); // autre advertiser : intact
                 });
     }
 
@@ -97,5 +97,18 @@ class OfferModuleIT extends OfferModuleSupportTest {
                 .andWaitAtMost(WAIT)
                 .andWaitForStateChange(() -> publications(true), done -> done == 2)
                 .andVerify(done -> verifyNoInteractions(notificationSender));
+    }
+
+    @Test
+    void theSameSuspensionReceivedTwiceLeavesTheCampaignsPausedAndCompletes(Scenario scenario) {
+        saveOffer(7L, CampaignStatus.ACTIVE);
+        scenario.publish(new ProfileSuspended(7L))
+                .andWaitAtMost(Duration.ofSeconds(10))
+                .andWaitForStateChange(() -> campaigns(7L, CampaignStatus.PAUSED), paused -> paused == 1);
+
+        scenario.publish(new ProfileSuspended(7L)) // rejouée (republication au démarrage)
+                .andWaitAtMost(Duration.ofSeconds(10))
+                .andWaitForStateChange(() -> publications(false), pending -> pending == 0)
+                .andVerify(pending -> assertThat(campaigns(7L, CampaignStatus.PAUSED)).isEqualTo(1));
     }
 }

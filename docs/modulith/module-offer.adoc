@@ -1,0 +1,15 @@
+[%autowidth.stretch, cols="h,a"]
+|===
+|Base package
+|`com.affiliateLink.offer`
+|Spring components
+|_Services_
+
+* `c.a.o.OfferApi` (via `c.a.o.internal.service.impliments.OfferApiImpl`)
+|Bean references
+|* `c.a.p.ProfileApi` (in Profile)
+|Events listened to
+|* `c.a.c.BudgetEpuise` (async) 
+* `c.a.p.ProfileSuspended` (async) 
+* `c.a.p.ProfileSuspended` (async) 
+|===

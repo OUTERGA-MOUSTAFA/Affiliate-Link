@@ -1,0 +1,34 @@
+@startuml
+title <size:24>Offer</size>
+
+set separator none
+top to bottom direction
+
+<style>
+  root {
+    BackgroundColor: #ffffff
+    FontColor: #444444
+  }
+</style>
+
+!include <C4/C4>
+!include <C4/C4_Context>
+!include <C4/C4_Component>
+
+System_Boundary("AffiliateLinkApplication_boundary", "AffiliateLinkApplication", $tags="") {
+  Container_Boundary("AffiliateLinkApplication.AffiliateLinkApplication_boundary", "AffiliateLinkApplication", $tags="") {
+    Component(AffiliateLinkApplication.AffiliateLinkApplication.Common, "Common", $techn="Module", $descr="", $tags="", $link="")
+    Component(AffiliateLinkApplication.AffiliateLinkApplication.Profile, "Profile", $techn="Module", $descr="", $tags="", $link="")
+    Component(AffiliateLinkApplication.AffiliateLinkApplication.Offer, "Offer", $techn="Module", $descr="", $tags="", $link="")
+  }
+
+}
+
+Rel(AffiliateLinkApplication.AffiliateLinkApplication.Offer, AffiliateLinkApplication.AffiliateLinkApplication.Profile, "uses", $techn="", $tags="", $link="")
+Rel(AffiliateLinkApplication.AffiliateLinkApplication.Profile, AffiliateLinkApplication.AffiliateLinkApplication.Common, "depends on", $techn="", $tags="", $link="")
+Rel(AffiliateLinkApplication.AffiliateLinkApplication.Offer, AffiliateLinkApplication.AffiliateLinkApplication.Common, "listens to", $techn="", $tags="", $link="")
+Rel(AffiliateLinkApplication.AffiliateLinkApplication.Offer, AffiliateLinkApplication.AffiliateLinkApplication.Profile, "listens to", $techn="", $tags="", $link="")
+
+SHOW_LEGEND(true)
+hide stereotypes
+@enduml

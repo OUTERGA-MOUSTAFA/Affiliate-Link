@@ -5,6 +5,7 @@ spring:
     name: affiliatelink
   modulith:
     events:
+      republish-outstanding-events-on-restart: true   # une publication incomplète est rejouée au démarrage (listeners idempotents)
       jdbc:
         schema-initialization:
           enabled: false
