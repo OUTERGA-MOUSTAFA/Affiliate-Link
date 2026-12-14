@@ -62,8 +62,7 @@ class CommissionJourneyIT extends AbstractIntegrationTest {
         visit(amineLink, "196.200.10.1").andExpect(status().isFound()); // 400 → restant 600
         visit(amineLink, "196.200.10.1").andExpect(status().isFound()); // même visiteur : non facturable
         visit(amineLink, "41.250.3.7").andExpect(status().isFound()); // 400 → restant 200 : budget épuisé
-        // le visiteur suivant : scénario 8.1 (CampaignSynchronizationJourneyIT), la
-        // campagne passe en pause
+        // le visiteur suivant : scénario 8.1 (CampaignSynchronizationJourneyIT), la campagne passe en pause
 
         assertThat(count("SELECT COUNT(*) FROM affiliate_clicks")).isEqualTo(3);
         assertThat(count("SELECT COUNT(*) FROM affiliate_commissions")).isEqualTo(2);
