@@ -54,17 +54,18 @@ class CommissionJourneyIT extends AbstractIntegrationTest {
     // (CPC) ----------
 
     @Test
-    void aCpcCampaignPaysBillableClicksAndStillRedirectsWhenTheBudgetRunsOut() throws Exception {
+    void aCpcCampaignPaysBillableClicksUntilTheBudgetRunsOut() throws Exception {
         long salma = activeAdvertiser("Salma Cosmetics");
         long serumEclat = activeCampaign(salma, "Sérum éclat", "CPC", "400.00");
         String amineLink = joinAndGetCode(serumEclat, activePublisher());
 
         visit(amineLink, "196.200.10.1").andExpect(status().isFound()); // 400 → restant 600
         visit(amineLink, "196.200.10.1").andExpect(status().isFound()); // même visiteur : non facturable
-        visit(amineLink, "41.250.3.7").andExpect(status().isFound()); // 400 → restant 200
-        visit(amineLink, "105.66.1.9").andExpect(status().isFound()); // 200 < 400 : pas de commission, mais 302
+        visit(amineLink, "41.250.3.7").andExpect(status().isFound()); // 400 → restant 200 : budget épuisé
+        // le visiteur suivant : scénario 8.1 (CampaignSynchronizationJourneyIT), la
+        // campagne passe en pause
 
-        assertThat(count("SELECT COUNT(*) FROM affiliate_clicks")).isEqualTo(4); // tous enregistrés
+        assertThat(count("SELECT COUNT(*) FROM affiliate_clicks")).isEqualTo(3);
         assertThat(count("SELECT COUNT(*) FROM affiliate_commissions")).isEqualTo(2);
         assertThat(remaining(serumEclat)).isEqualByComparingTo("200.00");
         // 4.2.4 : (automatique) le budget est épuisé, un seul BudgetEpuise est publié
@@ -94,8 +95,10 @@ class CommissionJourneyIT extends AbstractIntegrationTest {
                 BigDecimal.class, campaignId);
     }
 
-        /** Une déclaration qui attend le signal de départ, puis renvoie le statut HTTP. */
-        //Callable submit à deux version: Runnable o Callable
+    /**
+     * Une déclaration qui attend le signal de départ, puis renvoie le statut HTTP.
+     */
+    // Callable submit à deux version: Runnable o Callable
     private Callable<Integer> declareWhenReleased(CountDownLatch start, long advertiser, UUID clickId,
             String orderId) {
         return () -> {
@@ -111,15 +114,15 @@ class CommissionJourneyIT extends AbstractIntegrationTest {
                 WHERE p.campaign_id = ?""", BigDecimal.class, campaignId);
     }
 
-
-        // ---------- Scénario 4.3 : deux déclarations simultanées sur la fin du budget ----------
+    // ---------- Scénario 4.3 : deux déclarations simultanées sur la fin du budget
+    // ----------
 
     @Test
     void twoSimultaneousSalesOnTheLast50MadOneIs201TheOther409() throws Exception {
         long salma = activeAdvertiser("Salma Cosmetics");
         long cremeSolaire = activeCampaign(salma, "Crème solaire", "CPA_FIXED", "50.00");
         String amineLink = joinAndGetCode(cremeSolaire, activePublisher());
-        for (int i = 1; i <= 19; i++) {   // 19 × 50 = 950 engagés : il reste 50 MAD, une seule commission
+        for (int i = 1; i <= 19; i++) { // 19 × 50 = 950 engagés : il reste 50 MAD, une seule commission
             declare(salma, clickOn(amineLink), "CMD-" + (1000 + i)).andExpect(status().isCreated());
         }
         UUID firstVisitor = clickOn(amineLink);
@@ -130,7 +133,7 @@ class CommissionJourneyIT extends AbstractIntegrationTest {
         try {
             Future<Integer> cmd2001 = pool.submit(declareWhenReleased(start, salma, firstVisitor, "CMD-2001"));
             Future<Integer> cmd2002 = pool.submit(declareWhenReleased(start, salma, secondVisitor, "CMD-2002"));
-            start.countDown();   // les deux partent en même temps
+            start.countDown(); // les deux partent en même temps
 
             assertThat(List.of(cmd2001.get(10, SECONDS), cmd2002.get(10, SECONDS)))
                     .containsExactlyInAnyOrder(201, 409);
@@ -138,7 +141,7 @@ class CommissionJourneyIT extends AbstractIntegrationTest {
             pool.shutdownNow();
         }
 
-        assertThat(totalCommissions(cremeSolaire)).isEqualByComparingTo("1000.00");   // jamais au-delà
+        assertThat(totalCommissions(cremeSolaire)).isEqualByComparingTo("1000.00"); // jamais au-delà
         assertThat(remaining(cremeSolaire)).isEqualByComparingTo("0.00");
         // la déclaration refusée est annulée en entier, conversion comprise
         assertThat(count("SELECT COUNT(*) FROM affiliate_conversions WHERE order_id IN ('CMD-2001', 'CMD-2002')"))
