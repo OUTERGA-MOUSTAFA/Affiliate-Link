@@ -1,4 +1,15 @@
 # Profil prod : SPRING_PROFILES_ACTIVE=prod
+# Secrets uniquement par variables d'environnement : pas de .env, pas de valeur par défaut.
+spring:
+  jpa:
+    properties:
+      hibernate:
+        format_sql: false
+server:
+  error:
+    include-stacktrace: never
+    include-message: never
+
 # Peu de bruit, rien de sensible, fichier archivé.
 logging:
   level:
