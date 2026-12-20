@@ -34,7 +34,7 @@ class RedirectControllerIT {
     void aValidCodeRedirectsWith302AndLocation() throws Exception {
         when(clickService.registerClick("aB3dE5gH7j", "196.200.10.1")).thenReturn(URI.create(TARGET));
 
-        mockMvc.perform(get("/r/{code}", "aB3dE5gH7j").with(fromIp("196.200.10.1")))
+        mockMvc.perform(get("/api/r/{code}", "aB3dE5gH7j").with(fromIp("196.200.10.1")))
                 .andExpect(status().isFound())
                 .andExpect(header().string("Location", TARGET))
                 .andExpect(header().string("Cache-Control", "no-store"));
@@ -44,7 +44,7 @@ class RedirectControllerIT {
     void theVisitorIpIsPassedToTheService() throws Exception {
         when(clickService.registerClick("aB3dE5gH7j", "196.200.10.1")).thenReturn(URI.create(TARGET));
 
-        mockMvc.perform(get("/r/{code}", "aB3dE5gH7j").with(fromIp("196.200.10.1")));
+        mockMvc.perform(get("/api/r/{code}", "aB3dE5gH7j").with(fromIp("196.200.10.1")));
 
         verify(clickService).registerClick("aB3dE5gH7j", "196.200.10.1");
     }
@@ -54,7 +54,7 @@ class RedirectControllerIT {
         when(clickService.registerClick("inconnu00", "196.200.10.1"))
                 .thenThrow(new ResourceNotFoundException("Lien introuvable"));
 
-        mockMvc.perform(get("/r/{code}", "inconnu00").with(fromIp("196.200.10.1")))
+        mockMvc.perform(get("/api/r/{code}", "inconnu00").with(fromIp("196.200.10.1")))
                 .andExpect(problem(HttpStatus.NOT_FOUND))
                 .andExpect(detail("Lien introuvable"))
                 .andExpect(header().doesNotExist("Location"));

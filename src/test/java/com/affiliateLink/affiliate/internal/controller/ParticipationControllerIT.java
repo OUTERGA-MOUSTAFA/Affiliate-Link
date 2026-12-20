@@ -57,7 +57,7 @@ class ParticipationControllerIT {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.campaignId").value(7))
                 .andExpect(jsonPath("$.code").value("aB3dE5gH7j"))
-                .andExpect(jsonPath("$.link").value("http://localhost/r/aB3dE5gH7j"))
+                .andExpect(jsonPath("$.link").value("http://localhost/api/r/aB3dE5gH7j"))
                 .andExpect(jsonPath("$.active").value(true))
                 .andExpect(jsonPath("$.createdAt").exists());
     }

@@ -16,7 +16,7 @@ import org.springframework.test.web.servlet.ResultActions;
 
 /**
  * Feature 8 · Synchronisation entre modules : scénarios 8.1 et 8.2 de bout en bout.
- * Les listeners sont asynchrones : on attend avec Awaitility un état lu en base (jamais en rejouant /r/{code},
+ * Les listeners sont asynchrones : on attend avec Awaitility un état lu en base (jamais en rejouant /api/r/{code},
  * qui enregistrerait des clics), puis on vérifie le lien une seule fois.
  */
 class CampaignSynchronizationJourneyIT extends AbstractIntegrationTest {
@@ -82,7 +82,7 @@ class CampaignSynchronizationJourneyIT extends AbstractIntegrationTest {
         assertThat(activeParticipationsOf(cremeNuit)).isEqualTo(1);
 
         // 8.2.2 : un visiteur ouvre le lien d'Amine sur « Crème solaire » → 404
-        anonymousMvc.perform(get("/r/{code}", cremeSolaireLink)).andExpect(status().isNotFound());
+        anonymousMvc.perform(get("/api/r/{code}", cremeSolaireLink)).andExpect(status().isNotFound());
 
         // 8.2.3 : Amine consulte ses performances, ses commissions passées restent visibles
         anonymousMvc.perform(get("/api/publishers/me/commissions").with(asPublisher(amine)))
@@ -120,7 +120,7 @@ class CampaignSynchronizationJourneyIT extends AbstractIntegrationTest {
     }
 
     private ResultActions visit(String code, String ip) throws Exception {
-        return anonymousMvc.perform(get("/r/{code}", code).with(request -> {
+        return anonymousMvc.perform(get("/api/r/{code}", code).with(request -> {
             request.setRemoteAddr(ip);
             return request;
         }));

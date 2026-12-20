@@ -38,7 +38,7 @@ public class ParticipationController {
     /** Lien public de redirection : http(s)://hôte/r/{code} (route servie en US2). */
     private static String linkFor(String code) {
         return ServletUriComponentsBuilder.fromCurrentContextPath()
-                .path("/r/{code}")
+                .path("/api/r/{code}")
                 .buildAndExpand(code)
                 .toUriString();
     }

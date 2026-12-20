@@ -23,7 +23,7 @@ import jakarta.servlet.http.HttpServletResponse;
 //Authentifie la requête à partir du Bearer token, sans jamais répondre lui-même.
 //  Token absent ou invalide : la requête continue en anonyme ; si la route est protégée,
 //  l'AuthorizationFilter refuse et l'AuthenticationEntryPoint écrit le 401 (ProblemDetail).
-public class JwtAuthenticationFilter extends OncePerRequestFilter{
+public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private static final Logger log = LoggerFactory.getLogger(JwtAuthenticationFilter.class);
     private static final String BEARER_PREFIX = "Bearer ";
@@ -34,10 +34,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter{
         this.jwtService = jwtService;
     }
 
-    @Override 
-    protected  void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
-            throws ServletException, IOException { 
-String header = request.getHeader(HttpHeaders.AUTHORIZATION);
+    @Override
+    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
+            throws ServletException, IOException {
+        String header = request.getHeader(HttpHeaders.AUTHORIZATION);
 
         if (header != null && header.startsWith(BEARER_PREFIX)) {
             String token = header.substring(BEARER_PREFIX.length());
@@ -50,17 +50,20 @@ String header = request.getHeader(HttpHeaders.AUTHORIZATION);
             }
         }
 
-        chain.doFilter(request, response);   // toujours : la décision appartient à l'AuthorizationFilter
+        chain.doFilter(request, response); // toujours : la décision appartient à l'AuthorizationFilter
     }
 
     private void authenticate(CurrentProfile current) {
         UsernamePasswordAuthenticationToken authentication = UsernamePasswordAuthenticationToken.authenticated(
-                current,                                                   // principal : lu par @AuthenticationPrincipal
-                null,                                                      // credentials : pas de mot de passe ici
+                current, // principal : lu par @AuthenticationPrincipal
+                null, // credentials : pas de mot de passe ici
                 List.of(new SimpleGrantedAuthority("ROLE_" + current.role().name())));
 
         SecurityContext context = SecurityContextHolder.createEmptyContext();
         context.setAuthentication(authentication);
         SecurityContextHolder.setContext(context);
+        // "UsernamePasswordAuthenticationToken [Principal=CurrentProfile[id=6,
+        // role=ADVERTISER], Credentials=[PROTECTED], Authenticated=true, Details=null,
+        // Granted Authorities=[ROLE_ADVERTISER]]"
     }
 }

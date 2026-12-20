@@ -5,6 +5,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.authentication.AccountStatusUserDetailsChecker;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.ProviderManager;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
@@ -56,7 +57,7 @@ class SecurityConfig {
                         // Inscription
                         .requestMatchers(HttpMethod.POST, "/api/advertisers", "/api/publishers").permitAll()
                         // Lien d'affiliation : un visiteur anonyme clique, sans compte ni token
-                        .requestMatchers(HttpMethod.GET, "/r/*").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/r/*").permitAll()
                         // Gestion des profils (suspension...) : administrateur seulement
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")// admin/profiles/{id}/status
                         // Tout le reste : un access token valide
@@ -69,19 +70,34 @@ class SecurityConfig {
         return new BCryptPasswordEncoder();
     }
 
-    @Bean
+//     @Bean
+//     AuthenticationManager authenticationManager(UserDetailsService userDetailsService,
+//             PasswordEncoder passwordEncoder) {
+//         // DaoAuthenticationProvider kaydir check dyale disabled et locked avant
+//         // password bash ishef wash isAccountNonLocked, isEnabled, isAccountNonExpired,
+//         // aussi bash ma yakhd lwe9t f maches dyale modepass
+//         DaoAuthenticationProvider provider = new DaoAuthenticationProvider(userDetailsService);// kayakhed data men
+//                                                                                                // userDetailsService li
+//                                                                                                // katjib username o
+//                                                                                                // password hashed ...
+//         // Le statut (PENDING, SUSPENDED) n'est révélé qu'avec le bon mot de passe : sinon un email
+//         // et n'importe quel mot de passe suffiraient à savoir si le compte existe et dans quel état.
+//         provider.setPreAuthenticationChecks(user -> { });
+//         provider.setPostAuthenticationChecks(new AccountStatusUserDetailsChecker());
+
+//         return new ProviderManager(provider); // sift l authenticate() o rje3 exception ola Authentication 3amer b
+//                                               // expiration o role
+//     }
+
+ @Bean
     AuthenticationManager authenticationManager(UserDetailsService userDetailsService,
             PasswordEncoder passwordEncoder) {
-        // DaoAuthenticationProvider kaydir check dyale disabled et locked avant
-        // password bash ishef wash isAccountNonLocked, isEnabled, isAccountNonExpired,
-        // aussi bash ma yakhd lwe9t f maches dyale modepass
-        DaoAuthenticationProvider provider = new DaoAuthenticationProvider(userDetailsService);// kayakhed data men
-                                                                                               // userDetailsService li
-                                                                                               // katjib username o
-                                                                                               // password hashed ...
-        provider.setPasswordEncoder(passwordEncoder);// hna kay hash password bash idar bih comparision
-
-        return new ProviderManager(provider); // sift l authenticate() o rje3 exception ola Authentication 3amer b
-                                              // expiration o role
+        DaoAuthenticationProvider provider = new DaoAuthenticationProvider(userDetailsService);
+        provider.setPasswordEncoder(passwordEncoder);          // BCrypt : sans lui, tous les logins échouent
+        // Le statut (PENDING, SUSPENDED) n'est révélé qu'avec le bon mot de passe : sinon un email
+        // et n'importe quel mot de passe suffiraient à savoir si le compte existe et dans quel état.
+        provider.setPreAuthenticationChecks(user -> { });
+        provider.setPostAuthenticationChecks(new AccountStatusUserDetailsChecker());
+        return new ProviderManager(provider);
     }
 }
