@@ -61,6 +61,10 @@ class SecurityConfig {
                         // Gestion des profils (suspension...) : administrateur seulement
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")// admin/profiles/{id}/status
                         // Tout le reste : un access token valide
+                        //actuator
+                        .requestMatchers(HttpMethod.GET,
+                                "/actuator/health", "/actuator/health/liveness", "/actuator/health/readiness").permitAll()
+                        .requestMatchers("/actuator/**").hasRole("ADMIN")
                         .anyRequest().authenticated())
                 .build();
     }

@@ -53,3 +53,31 @@ affiliate:
   attribution-window: ${AFFILIATE_ATTRIBUTION_WINDOW:30d}         # âge maximal d'un clic déclaré (postback)
   postback:
     rate-limit-per-minute: ${AFFILIATE_POSTBACK_RATE_LIMIT_PER_MINUTE:5}   # 5 pour la démonstration (US7)
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health, info            # rien d'autre n'est exposé en HTTP
+  endpoint:
+    health:
+      probes:
+        enabled: true                    # /health/liveness et /health/readiness
+      show-details: when-authorized      # détails (db, disque) seulement pour…
+      roles: ADMIN                       # …un ADMIN connecté
+      group:
+        readiness:
+          include: readinessState, db    # pas prête sans base
+        # liveness : livenessState seul (défaut) — un redémarrage ne répare pas la base
+  info:
+    env:
+      enabled: true                      # publie les clés info.* ci-dessous (désactivé par défaut depuis Boot 3)
+    java:
+      enabled: true
+
+info:
+  app:
+    name: ${spring.application.name}
+    description: "Plateforme d'affiliation : advertisers, campagnes, liens, postbacks et commissions"
+  contact: "équipe AffiliateLink — outergamoustafa@gmail.com"
+  developer: "OUTERGA MOUSTAFA, OFPPT + YouCode"

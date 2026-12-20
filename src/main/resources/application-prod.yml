@@ -26,10 +26,13 @@ logging:
       max-history: 30                     # jours conservés
       total-size-cap: 1GB
   
-structured:
-  format:
-    console: ecs
-    file: ecs
-  ecs:
-    service:
-      environment: prod     # name vient de spring.application.name
+  structured:
+    format:
+      console: ecs
+      file: ecs
+    ecs:
+      service:
+        environment: prod     # name vient de spring.application.name
+management:
+  server:
+    port: 8081      # actuator sur un port interne, jamais ouvert vers Internet
