@@ -46,7 +46,13 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             } catch (JwtException | IllegalArgumentException e) {
                 SecurityContextHolder.clearContext();
                 // Seulement le type d'erreur : jamais le token (loi 09-08)
-                log.debug("Access token refused: {}", e.getClass().getSimpleName());
+                // log.debug("Access token refused: {}", e.getClass().getSimpleName());
+                log.atDebug()
+                        .setMessage("Access token refused: {}")
+                        .addArgument(e.getClass().getSimpleName())
+                        .addKeyValue("event", "token.refuse")
+                        .addKeyValue("exception", e.getClass().getSimpleName())
+                        .log();
             }
         }
 

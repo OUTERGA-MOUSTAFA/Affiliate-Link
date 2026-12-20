@@ -45,7 +45,15 @@ public class PostbackRateLimiter {
             return RateLimitDecision.allow();
         }
         if (window.count() == limit + 1) {   // un seul log par fenêtre, pas un par refus
-            log.warn("Limite de postbacks atteinte pour l'advertiser {} ({} par minute)", advertiserId, limit);
+            // log.warn("Limite de postbacks atteinte pour l'advertiser {} ({} par minute)", advertiserId, limit);
+            log.atWarn()
+                    .setMessage("Limite de postbacks atteinte pour l'advertiser {} ({} par minute)")
+                    .addArgument(advertiserId)
+                    .addArgument(limit)
+                    .addKeyValue("event", "postback.limite")
+                    .addKeyValue("advertiserId", advertiserId)
+                    .addKeyValue("limiteParMinute", limit)
+                    .log();
         }
         return RateLimitDecision.reject(Duration.between(now, window.end()));
     }

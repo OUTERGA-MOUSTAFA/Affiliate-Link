@@ -61,7 +61,15 @@ public class ParticipationServiceImpl implements ParticipationService {
             throw new ConflictException("Une seule participation par campagne");
         }
 
-        log.info("Participation {} créée pour la campagne {}", participation.getId(), campaignId);
+        // log.info("Participation {} créée pour la campagne {}", participation.getId(), campaignId);
+        log.atInfo()
+                .setMessage("Participation {} créée pour la campagne {}")
+                .addArgument(participation.getId())
+                .addArgument(campaignId)
+                .addKeyValue("event", "participation.creee")
+                .addKeyValue("participationId", participation.getId())
+                .addKeyValue("campaignId", campaignId)
+                .log();
         return participation;
     }
 }

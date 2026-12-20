@@ -39,6 +39,15 @@ class ProfileSuspendedListener {
         active.forEach(campaign -> campaignLifecycle.pause(campaign, Motif.SUSPENSION_ADVERTISER));// hna katgolih dez
                                                                                                    // 3la kela compaign
                                                                                                    // o dir liha pause
-        log.info("Advertiser {} suspended: {} campaign(s) paused", event.profileId(), active.size());
+        // log.info("Advertiser {} suspended: {} campaign(s) paused", event.profileId(), active.size());
+        log.atInfo()
+                .setMessage("Advertiser {} suspended: {} campaign(s) paused")
+                .addArgument(event.profileId())
+                .addArgument(active.size())
+                .addKeyValue("event", "campagne.pause")
+                .addKeyValue("cause", "advertiser_suspendu")
+                .addKeyValue("advertiserId", event.profileId())
+                .addKeyValue("campagnesPausees", active.size())
+                .log();
     }
 }

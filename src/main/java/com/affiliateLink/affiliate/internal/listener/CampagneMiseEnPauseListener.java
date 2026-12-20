@@ -26,7 +26,19 @@ class CampagneMiseEnPauseListener {
     @ApplicationModuleListener
     void on(CampagneMiseEnPause event) {
         int deactivated = participationRepository.deactivateAllByCampaignId(event.campaignId());
-        log.info("Campagne {} {} ({}) : {} participation(s) désactivée(s)",
-                event.campaignId(), event.status(), event.motif(), deactivated);
+        // log.info("Campagne {} {} ({}) : {} participation(s) désactivée(s)",
+        //         event.campaignId(), event.status(), event.motif(), deactivated);
+        log.atInfo()
+                .setMessage("Campagne {} {} ({}) : {} participation(s) désactivée(s)")
+                .addArgument(event.campaignId())
+                .addArgument(event.status())
+                .addArgument(event.motif())
+                .addArgument(deactivated)
+                .addKeyValue("event", "participations.desactivees")
+                .addKeyValue("campaignId", event.campaignId())
+                .addKeyValue("statut", event.status())
+                .addKeyValue("motif", event.motif())
+                .addKeyValue("participationsDesactivees", deactivated)
+                .log();
     }
 }

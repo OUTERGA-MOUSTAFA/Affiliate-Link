@@ -97,7 +97,14 @@ public class CommissionRecorder {
 
         // 4. Vérifier puis réserver
         if (!budget.canEngage(amount)) {
-            log.info("Commission refusée : budget épuisé pour la campagne {}", campaign.id());
+            // log.info("Commission refusée : budget épuisé pour la campagne {}", campaign.id());
+            log.atInfo()
+                    .setMessage("Commission refusée : budget épuisé pour la campagne {}")
+                    .addArgument(campaign.id())
+                    .addKeyValue("event", "commission.refusee")
+                    .addKeyValue("raison", "BUDGET_EPUISE")
+                    .addKeyValue("campaignId", campaign.id())
+                    .log();
             return Optional.empty();
         }
         budget.engage(amount); // UPDATE au COMMIT (entité gérée)
@@ -105,15 +112,36 @@ public class CommissionRecorder {
         // 5. La commission, dans la même transaction
         Commission commission = commissionRepository.save(
                 new Commission(participationId, clickId, conversionId, amount, LocalDateTime.now(clock)));
-        log.info("Commission {} de {} réservée sur la campagne {} (restant {})",
-                commission.getId(), amount, campaign.id(), budget.remaining());
+        // log.info("Commission {} de {} réservée sur la campagne {} (restant {})",
+        //         commission.getId(), amount, campaign.id(), budget.remaining());
+        log.atInfo()
+                .setMessage("Commission {} de {} réservée sur la campagne {} (restant {})")
+                .addArgument(commission.getId())
+                .addArgument(amount)
+                .addArgument(campaign.id())
+                .addArgument(budget.remaining())
+                .addKeyValue("event", "commission.reservee")
+                .addKeyValue("commissionId", commission.getId())
+                .addKeyValue("modele", campaign.payoutModel())
+                .addKeyValue("montant", amount)
+                .addKeyValue("campaignId", campaign.id())
+                .addKeyValue("budgetRestant", budget.remaining())
+                .log();
 
         // 6. Ce qui reste ne paie plus une commission : on le signale (offer met la
         // campagne en pause, US8).
         // Publié dans la transaction : annulé avec elle, délivré aux listeners après le
         // COMMIT
         if (budget.remaining().compareTo(amount) < 0) {
-            log.info("Budget épuisé pour la campagne {} (restant {})", campaign.id(), budget.remaining());
+            // log.info("Budget épuisé pour la campagne {} (restant {})", campaign.id(), budget.remaining());
+            log.atInfo()
+                    .setMessage("Budget épuisé pour la campagne {} (restant {})")
+                    .addArgument(campaign.id())
+                    .addArgument(budget.remaining())
+                    .addKeyValue("event", "budget.epuise")
+                    .addKeyValue("campaignId", campaign.id())
+                    .addKeyValue("budgetRestant", budget.remaining())
+                    .log();
             eventPublisher.publishEvent(new BudgetEpuise(campaign.id()));
         }
         return Optional.of(commission);

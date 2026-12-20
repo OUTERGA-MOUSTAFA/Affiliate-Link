@@ -60,7 +60,16 @@ public class CampaignServiceImpl implements CampaignService {
         // advertiser should be active
         Long advertiserId = offer.getAdvertiserId();
         if (!profileApi.isActive(advertiserId)) {
-            log.warn("Campaign creation refused: advertiser {} is not active (offerId={})", advertiserId, offerId);
+            // log.warn("Campaign creation refused: advertiser {} is not active (offerId={})", advertiserId, offerId);
+            log.atWarn()
+                    .setMessage("Campaign creation refused: advertiser {} is not active (offerId={})")
+                    .addArgument(advertiserId)
+                    .addArgument(offerId)
+                    .addKeyValue("event", "campagne.creation_refusee")
+                    .addKeyValue("raison", "ADVERTISER_INACTIF")
+                    .addKeyValue("advertiserId", advertiserId)
+                    .addKeyValue("offerId", offerId)
+                    .log();
             throw new ConflictException("Advertiser is not active");
         }
 
@@ -69,7 +78,17 @@ public class CampaignServiceImpl implements CampaignService {
         offer.addCampaign(campaign);
 
         Campaign saved = campaignRepository.save(campaign);
-        log.info("Campaign created: id={}, offerId={}, model={}", saved.getId(), offerId, saved.getPayoutModel());
+        // log.info("Campaign created: id={}, offerId={}, model={}", saved.getId(), offerId, saved.getPayoutModel());
+        log.atInfo()
+                .setMessage("Campaign created: id={}, offerId={}, model={}")
+                .addArgument(saved.getId())
+                .addArgument(offerId)
+                .addArgument(saved.getPayoutModel())
+                .addKeyValue("event", "campagne.creee")
+                .addKeyValue("campaignId", saved.getId())
+                .addKeyValue("offerId", offerId)
+                .addKeyValue("modele", saved.getPayoutModel())
+                .log();
 
         return campaignMapper.toResponse(saved);
     }
@@ -89,10 +108,30 @@ public class CampaignServiceImpl implements CampaignService {
                 default -> throw new InvalidStatusTransitionException("A campaign cannot go back to " + targeStatus);
             }
         } catch (InvalidStatusTransitionException e) {
-            log.warn("Campaign {} status change refused: {} -> {}", campingnId, previous, targeStatus);
+            // log.warn("Campaign {} status change refused: {} -> {}", campingnId, previous, targeStatus);
+            log.atWarn()
+                    .setMessage("Campaign {} status change refused: {} -> {}")
+                    .addArgument(campingnId)
+                    .addArgument(previous)
+                    .addArgument(targeStatus)
+                    .addKeyValue("event", "campagne.transition_refusee")
+                    .addKeyValue("campaignId", campingnId)
+                    .addKeyValue("de", previous)
+                    .addKeyValue("vers", targeStatus)
+                    .log();
             throw e;
         }
-        log.info("Campaign {} status changed: {} -> {}", campingnId, previous, campaign.getStatus());
+        // log.info("Campaign {} status changed: {} -> {}", campingnId, previous, campaign.getStatus());
+        log.atInfo()
+                .setMessage("Campaign {} status changed: {} -> {}")
+                .addArgument(campingnId)
+                .addArgument(previous)
+                .addArgument(campaign.getStatus())
+                .addKeyValue("event", "campagne.statut_change")
+                .addKeyValue("campaignId", campingnId)
+                .addKeyValue("de", previous)
+                .addKeyValue("vers", campaign.getStatus())
+                .log();
     }
 
     // هذه الدالة تحتوي على شروط (Validations)، فإذا كان التاريخ قد فات أو الانتقال
@@ -106,7 +145,16 @@ public class CampaignServiceImpl implements CampaignService {
                                                               // حفظ التعديلات وإرسالها فوراً
                     // why not save: bc hebernit يحتفظ بالتعديل في الذاكرة (تسمى Persistence
                     // Context) till method end and transaction be seccus then send it as Commit
-                    log.info("Campaign {} paused: replaced by {}", current.getId(), campaign.getId());
+                    // log.info("Campaign {} paused: replaced by {}", current.getId(), campaign.getId());
+                    log.atInfo()
+                            .setMessage("Campaign {} paused: replaced by {}")
+                            .addArgument(current.getId())
+                            .addArgument(campaign.getId())
+                            .addKeyValue("event", "campagne.pause")
+                            .addKeyValue("cause", "remplacement")
+                            .addKeyValue("campaignId", current.getId())
+                            .addKeyValue("remplaceePar", campaign.getId())
+                            .log();
                 });
 
         campaign.activate(); // كترمي exception إلا الانتقال ممنوع أو التاريخ فات
@@ -126,7 +174,15 @@ public class CampaignServiceImpl implements CampaignService {
                     : campaignRepository.findByOfferAdvertiserIdAndStatus(advertiserId, status);
         }
 
-        log.debug("Campaign list requested: status={}, advertiserId={}", status, advertiserId);
+        // log.debug("Campaign list requested: status={}, advertiserId={}", status, advertiserId);
+        log.atDebug()
+                .setMessage("Campaign list requested: status={}, advertiserId={}")
+                .addArgument(status)
+                .addArgument(advertiserId)
+                .addKeyValue("event", "campagnes.liste")
+                .addKeyValue("statut", status)
+                .addKeyValue("advertiserId", advertiserId)
+                .log();
 
         return campaigns.stream()
                 .map(campaignMapper::toResponse)

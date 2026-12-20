@@ -33,13 +33,25 @@ class PublisherNotificationListener {
                 .orElse(null);
 
         if (company == null) {
-            log.debug("Profile {} is not an advertiser: no publisher notification", event.profileId());
+            // log.debug("Profile {} is not an advertiser: no publisher notification", event.profileId());
+            log.atDebug()
+                    .setMessage("Profile {} is not an advertiser: no publisher notification")
+                    .addArgument(event.profileId())
+                    .addKeyValue("event", "notification.ignoree")
+                    .addKeyValue("profileId", event.profileId())
+                    .log();
             return;
         }
 
         List<String> emails = profileApi.getActivePublisherEmails();
         if (emails.isEmpty()) {
-            log.info("No active publisher to notify for advertiser {}", event.profileId());
+            // log.info("No active publisher to notify for advertiser {}", event.profileId());
+            log.atInfo()
+                    .setMessage("No active publisher to notify for advertiser {}")
+                    .addArgument(event.profileId())
+                    .addKeyValue("event", "notification.aucun_destinataire")
+                    .addKeyValue("advertiserId", event.profileId())
+                    .log();
             return;
         }
 

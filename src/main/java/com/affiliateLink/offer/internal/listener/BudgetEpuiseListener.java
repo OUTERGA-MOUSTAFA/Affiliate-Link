@@ -42,12 +42,33 @@ class BudgetEpuiseListener {
                         campaignLifecycle.pause(campaign, Motif.BUDGET_EPUISE); // statut + CampagneMiseEnPause //
                                                                                 // UPDATE au COMMIT (transaction
                                                                                 // REQUIRES_NEW du listener)
-                        log.info("Campagne {} mise en pause : budget épuisé", campaign.getId());
+                        // log.info("Campagne {} mise en pause : budget épuisé", campaign.getId());
+                        log.atInfo()
+                                .setMessage("Campagne {} mise en pause : budget épuisé")
+                                .addArgument(campaign.getId())
+                                .addKeyValue("event", "campagne.pause")
+                                .addKeyValue("cause", "budget_epuise")
+                                .addKeyValue("campaignId", campaign.getId())
+                                .log();
                     } else {
-                        log.info("Budget épuisé pour la campagne {} déjà {} : rien à faire",
-                                campaign.getId(), campaign.getStatus());
+                        // log.info("Budget épuisé pour la campagne {} déjà {} : rien à faire",
+                        //         campaign.getId(), campaign.getStatus());
+                        log.atInfo()
+                                .setMessage("Budget épuisé pour la campagne {} déjà {} : rien à faire")
+                                .addArgument(campaign.getId())
+                                .addArgument(campaign.getStatus())
+                                .addKeyValue("event", "campagne.pause_ignoree")
+                                .addKeyValue("campaignId", campaign.getId())
+                                .addKeyValue("statut", campaign.getStatus())
+                                .log();
                     }
                 },
-                () -> log.warn("Budget épuisé pour une campagne inconnue {}", event.campaignId()));
+                // () -> log.warn("Budget épuisé pour une campagne inconnue {}", event.campaignId()));
+                () -> log.atWarn()
+                        .setMessage("Budget épuisé pour une campagne inconnue {}")
+                        .addArgument(event.campaignId())
+                        .addKeyValue("event", "campagne.inconnue")
+                        .addKeyValue("campaignId", event.campaignId())
+                        .log());
     }
 }

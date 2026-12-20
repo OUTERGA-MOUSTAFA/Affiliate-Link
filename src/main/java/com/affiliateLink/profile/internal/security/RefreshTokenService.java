@@ -122,7 +122,15 @@ public class RefreshTokenService {
             // Un token déjà utilisé revient : il a probablement été volé. On coupe toute la
             // famille.
             int revoked = refreshTokenRepository.revokeAllByProfileId(profile.getId());
-            log.warn("Refresh token reuse detected: profileId={}, {} token(s) revoked", profile.getId(), revoked);
+            // log.warn("Refresh token reuse detected: profileId={}, {} token(s) revoked", profile.getId(), revoked);
+            log.atWarn()
+                    .setMessage("Refresh token reuse detected: profileId={}, {} token(s) revoked")
+                    .addArgument(profile.getId())
+                    .addArgument(revoked)
+                    .addKeyValue("event", "refresh_token.reutilise")
+                    .addKeyValue("profileId", profile.getId())
+                    .addKeyValue("tokensRevoques", revoked)
+                    .log();
             throw new InvalidRefreshTokenException("Refresh token révoqué");
         }
         if (token.isExpired(Instant.now())) {
@@ -153,7 +161,14 @@ public class RefreshTokenService {
 
         RefreshToken token = found.get();
         if (!token.getProfile().getId().equals(currentProfileId)) {
-            log.warn("Logout refused: refresh token not owned by profileId={}", currentProfileId);
+            // log.warn("Logout refused: refresh token not owned by profileId={}", currentProfileId);
+            log.atWarn()
+                    .setMessage("Logout refused: refresh token not owned by profileId={}")
+                    .addArgument(currentProfileId)
+                    .addKeyValue("event", "logout.refuse")
+                    .addKeyValue("raison", "TOKEN_AUTRE_PROFIL")
+                    .addKeyValue("profileId", currentProfileId)
+                    .log();
             return;
         }
         token.revoke(); // enregistré au commit (dirty checking)

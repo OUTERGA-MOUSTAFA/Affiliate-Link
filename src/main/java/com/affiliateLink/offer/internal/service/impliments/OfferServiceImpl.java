@@ -62,7 +62,14 @@ public class OfferServiceImpl implements OfferService{
 
         // 2) est ce qu'il active
         if (!profileApi.isActive(advertiserId)) {
-            log.warn("Offer creation refused: advertiser {} is not active", advertiserId);
+            // log.warn("Offer creation refused: advertiser {} is not active", advertiserId);
+            log.atWarn()
+                    .setMessage("Offer creation refused: advertiser {} is not active")
+                    .addArgument(advertiserId)
+                    .addKeyValue("event", "offre.creation_refusee")
+                    .addKeyValue("raison", "ADVERTISER_INACTIF")
+                    .addKeyValue("advertiserId", advertiserId)
+                    .log();
             throw new /* exception 409 ديالك */ ConflictException("Advertiser is not active");
         }
 
@@ -71,7 +78,15 @@ public class OfferServiceImpl implements OfferService{
         offer.replaceTags(resolveTags(request.tags()));
 
         Offer saved = offerRepository.save(offer);
-        log.info("Offer created: id={}, advertiserId={}", saved.getId(), advertiserId);
+        // log.info("Offer created: id={}, advertiserId={}", saved.getId(), advertiserId);
+        log.atInfo()
+                .setMessage("Offer created: id={}, advertiserId={}")
+                .addArgument(saved.getId())
+                .addArgument(advertiserId)
+                .addKeyValue("event", "offre.creee")
+                .addKeyValue("offerId", saved.getId())
+                .addKeyValue("advertiserId", advertiserId)
+                .log();
 
         return offerMapper.toResponse(saved); // داخل الـ transaction: ما كاينش LazyInitializationException
     }
@@ -109,7 +124,16 @@ public class OfferServiceImpl implements OfferService{
         // advertise of this offer pas de request
         Long advertiserId = offer.getAdvertiserId();
         if (!profileApi.isActive(advertiserId)) {
-            log.warn("Offer update refused: advertiser {} is not active (offerId={})", advertiserId, offerId);
+            // log.warn("Offer update refused: advertiser {} is not active (offerId={})", advertiserId, offerId);
+            log.atWarn()
+                    .setMessage("Offer update refused: advertiser {} is not active (offerId={})")
+                    .addArgument(advertiserId)
+                    .addArgument(offerId)
+                    .addKeyValue("event", "offre.modification_refusee")
+                    .addKeyValue("raison", "ADVERTISER_INACTIF")
+                    .addKeyValue("advertiserId", advertiserId)
+                    .addKeyValue("offerId", offerId)
+                    .log();
             throw new /* exception 409 */ ConflictException("Advertiser is not active");
         }
 
@@ -119,7 +143,15 @@ public class OfferServiceImpl implements OfferService{
         offer.update(request.title(), request.description(), request.landingUrl(), request.niche());
         offer.replaceTags(resolveTags(request.tags()));
 
-        log.info("Offer updated: id={}, advertiserId={}", offerId, advertiserId);
+        // log.info("Offer updated: id={}, advertiserId={}", offerId, advertiserId);
+        log.atInfo()
+                .setMessage("Offer updated: id={}, advertiserId={}")
+                .addArgument(offerId)
+                .addArgument(advertiserId)
+                .addKeyValue("event", "offre.modifiee")
+                .addKeyValue("offerId", offerId)
+                .addKeyValue("advertiserId", advertiserId)
+                .log();
 
         return offerMapper.toResponse(offer);
     }
@@ -146,8 +178,21 @@ public class OfferServiceImpl implements OfferService{
         Page<Offer> page = offerRepository.findAll(
                 OfferSpecifications.search(niche, advertiserId, tag, keyword), effective);
 
-        log.debug("Offer search: niche={}, advertiserId={}, tag={}, keyword={} -> {} result(s)",
-                niche, advertiserId, tag, keyword, page.getTotalElements());
+        // log.debug("Offer search: niche={}, advertiserId={}, tag={}, keyword={} -> {} result(s)",
+        //         niche, advertiserId, tag, keyword, page.getTotalElements());
+        log.atDebug()
+                .setMessage("Offer search: niche={}, advertiserId={}, tag={}, keyword={} -> {} result(s)")
+                .addArgument(niche)
+                .addArgument(advertiserId)
+                .addArgument(tag)
+                .addArgument(keyword)
+                .addArgument(page.getTotalElements())
+                .addKeyValue("event", "offres.recherche")
+                .addKeyValue("niche", niche)
+                .addKeyValue("advertiserId", advertiserId)
+                .addKeyValue("tag", tag)
+                .addKeyValue("resultats", page.getTotalElements())
+                .log();
 
         // ستعمل الدالة toSummary ديال الـ mapper". وهي نفسها كتب page.map(offer ->
         // offerMapper.toSummary(offer))
@@ -164,7 +209,13 @@ public class OfferServiceImpl implements OfferService{
     private void validateSort(Sort sort) {
         for (Sort.Order order : sort) {
             if (!SORTABLE_FIELDS.contains(order.getProperty())) {
-                log.warn("Offer search refused: unsupported sort field '{}'", order.getProperty());
+                // log.warn("Offer search refused: unsupported sort field '{}'", order.getProperty());
+                log.atWarn()
+                        .setMessage("Offer search refused: unsupported sort field '{}'")
+                        .addArgument(order.getProperty())
+                        .addKeyValue("event", "offres.tri_refuse")
+                        .addKeyValue("champ", order.getProperty())
+                        .log();
                 throw new /* exception 400 */ IllegalArgumentException(
                         "Unsupported sort field: " + order.getProperty()
                                 + ". Allowed: " + SORTABLE_FIELDS);

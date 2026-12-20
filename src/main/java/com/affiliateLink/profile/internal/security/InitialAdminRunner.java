@@ -32,11 +32,19 @@ public class InitialAdminRunner implements ApplicationRunner {
     @Transactional
     public void run(ApplicationArguments args) {
         if (!properties.isConfigured()) {
-            log.warn("ADMIN_EMAIL / ADMIN_PASSWORD absents : aucun admin initial créé");
+            // log.warn("ADMIN_EMAIL / ADMIN_PASSWORD absents : aucun admin initial créé");
+            log.atWarn()
+                    .setMessage("ADMIN_EMAIL / ADMIN_PASSWORD absents : aucun admin initial créé")
+                    .addKeyValue("event", "admin_initial.absent")
+                    .log();
             return;
         }
         if (profileRepository.existsByEmail(properties.email())) {
-            log.info("Admin initial déjà présent : rien à faire");
+            // log.info("Admin initial déjà présent : rien à faire");
+            log.atInfo()
+                    .setMessage("Admin initial déjà présent : rien à faire")
+                    .addKeyValue("event", "admin_initial.present")
+                    .log();
             return;
         }
         if (properties.password().length() < MIN_PASSWORD_LENGTH) {
@@ -45,6 +53,13 @@ public class InitialAdminRunner implements ApplicationRunner {
         }
         Admin admin = new Admin(properties.email(), passwordEncoder.encode(properties.password()));
         admin.activate();
-        log.info("Admin initial créé (id={})", profileRepository.save(admin).getId());
+        // log.info("Admin initial créé (id={})", profileRepository.save(admin).getId());
+        var adminId = profileRepository.save(admin).getId(); // save une seule fois, hors du log
+        log.atInfo()
+                .setMessage("Admin initial créé (id={})")
+                .addArgument(adminId)
+                .addKeyValue("event", "admin_initial.cree")
+                .addKeyValue("profileId", adminId)
+                .log();
     }
 }

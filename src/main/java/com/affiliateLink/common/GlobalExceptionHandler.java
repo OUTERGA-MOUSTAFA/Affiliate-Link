@@ -35,7 +35,12 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler({ ConflictException.class, DuplicateEmailException.class,
             InvalidStatusTransitionException.class })
     ProblemDetail handleConflict(RuntimeException ex) {
-        log.warn("Conflict: {}", ex.getMessage());
+        // log.warn("Conflict: {}", ex.getMessage());
+        log.atWarn()
+                .setMessage("Conflict: {}")
+                .addArgument(ex.getMessage())
+                .addKeyValue("event", "requete.conflit")
+                .log();
         return problem(HttpStatus.CONFLICT, ex.getMessage());
     }
 
@@ -46,7 +51,13 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         String constraint = (ex.getCause() instanceof ConstraintViolationException cve)// kaydir check l same type o kayrje3 variable men same type
                 ? cve.getConstraintName()
                 : ex.getMostSpecificCause().getClass().getSimpleName();
-        log.warn("Data integrity violation: {}", constraint);
+        // log.warn("Data integrity violation: {}", constraint);
+        log.atWarn()
+                .setMessage("Data integrity violation: {}")
+                .addArgument(constraint)
+                .addKeyValue("event", "requete.conflit_donnees")
+                .addKeyValue("contrainte", constraint)
+                .log();
         return problem(HttpStatus.CONFLICT, "The operation conflicts with existing data");
     }
 
@@ -73,7 +84,13 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(AuthenticationException.class)
     ProblemDetail handleAuthentication(AuthenticationException ex) {
-        log.warn("Authentication refused: {}", ex.getClass().getSimpleName()); // ni email, ni token
+        // log.warn("Authentication refused: {}", ex.getClass().getSimpleName()); // ni email, ni token
+        log.atWarn()
+                .setMessage("Authentication refused: {}")
+                .addArgument(ex.getClass().getSimpleName())
+                .addKeyValue("event", "auth.refusee")
+                .addKeyValue("exception", ex.getClass().getSimpleName())
+                .log(); // ni email, ni token
         return problem(HttpStatus.UNAUTHORIZED, "Authentification refusée");
     }
 
@@ -82,7 +99,12 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     // précis, l'emporte (403, pas 401)
     @ExceptionHandler(AccountStatusException.class)
     ProblemDetail handleInactiveProfile(AccountStatusException ex) {
-        log.warn("Login refused: profile not active");
+        // log.warn("Login refused: profile not active");
+        log.atWarn()
+                .setMessage("Login refused: profile not active")
+                .addKeyValue("event", "login.refuse")
+                .addKeyValue("raison", "PROFIL_NON_ACTIF")
+                .log();
         return problem(HttpStatus.FORBIDDEN, "Profil non actif");
     }
 
@@ -102,7 +124,13 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     // ======== 500 : dernier filet, toujours en dernier ========
     @ExceptionHandler(Exception.class)
     ProblemDetail handleUnexpected(Exception ex) {
-        log.error("Unexpected error", ex);
+        // log.error("Unexpected error", ex);
+        log.atError()
+                .setCause(ex)
+                .setMessage("Unexpected error")
+                .addKeyValue("event", "erreur.inattendue")
+                .addKeyValue("exception", ex.getClass().getName())
+                .log();
         return problem(HttpStatus.INTERNAL_SERVER_ERROR, "Internal server error");
     }
 
