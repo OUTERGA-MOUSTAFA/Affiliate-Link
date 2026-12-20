@@ -82,7 +82,7 @@ class CommissionJourneyIT extends AbstractIntegrationTest {
     }
 
     private org.springframework.test.web.servlet.ResultActions visit(String code, String ip) throws Exception {
-        return anonymousMvc.perform(get("/r/{code}", code).with(request -> {
+        return anonymousMvc.perform(get("/api/r/{code}", code).with(request -> {
             request.setRemoteAddr(ip);
             return request;
         }));

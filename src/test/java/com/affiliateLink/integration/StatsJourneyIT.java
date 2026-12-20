@@ -94,7 +94,7 @@ class StatsJourneyIT extends AbstractIntegrationTest {
 
     /** Un visiteur ouvre le lien depuis cette IP ; renvoie l'aff_click_id de la redirection. */
     private UUID clickFrom(String code, String ip) throws Exception {
-        String location = anonymousMvc.perform(get("/r/{code}", code).with(request -> {
+        String location = anonymousMvc.perform(get("/api/r/{code}", code).with(request -> {
                     request.setRemoteAddr(ip);
                     return request;
                 }))

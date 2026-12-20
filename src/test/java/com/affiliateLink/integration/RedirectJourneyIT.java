@@ -53,7 +53,7 @@ class RedirectJourneyIT extends AbstractIntegrationTest {
 
     @Test
     void anUnknownCodeIsA404AndNoClickIsRecorded() throws Exception {
-        anonymousMvc.perform(get("/r/{code}", "inconnu00").with(fromIp(VISITOR_IP)))
+        anonymousMvc.perform(get("/api/r/{code}", "inconnu00").with(fromIp(VISITOR_IP)))
                 .andExpect(problem(HttpStatus.NOT_FOUND));
 
         assertThat(clicks()).isZero();
@@ -63,7 +63,7 @@ class RedirectJourneyIT extends AbstractIntegrationTest {
     void aLinkWhoseCampaignIsPausedNoLongerRedirects() throws Exception {
         changeCampaignStatus(cremeSolaire, "PAUSED");
 
-                anonymousMvc.perform(get("/r/{code}", amineCode).with(fromIp(VISITOR_IP)))
+                anonymousMvc.perform(get("/api/r/{code}", amineCode).with(fromIp(VISITOR_IP)))
                 .andExpect(problem(HttpStatus.NOT_FOUND))
                 .andExpect(header().doesNotExist(HttpHeaders.LOCATION));   // ← زيد هادا
 
@@ -124,7 +124,7 @@ class RedirectJourneyIT extends AbstractIntegrationTest {
 
     /** Ouvre le lien, vérifie le 302 et renvoie l'aff_click_id de l'en-tête Location. */
     private String click(String code, String ip) throws Exception {
-        String location = anonymousMvc.perform(get("/r/{code}", code).with(fromIp(ip)))
+        String location = anonymousMvc.perform(get("/api/r/{code}", code).with(fromIp(ip)))
                 .andExpect(status().isFound())
                 .andReturn().getResponse().getHeader("Location");
 

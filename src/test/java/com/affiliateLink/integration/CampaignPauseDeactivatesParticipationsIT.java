@@ -34,7 +34,7 @@ class CampaignPauseDeactivatesParticipationsIT extends AbstractIntegrationTest {
         changeCampaignStatus(campaign, "PAUSED");
 
         awaitNoActiveParticipation(campaign);
-        anonymousMvc.perform(get("/r/{code}", codeOfSara)).andExpect(status().isNotFound());
+        anonymousMvc.perform(get("/api/r/{code}", codeOfSara)).andExpect(status().isNotFound());
     }
 
     @Test
@@ -56,7 +56,7 @@ class CampaignPauseDeactivatesParticipationsIT extends AbstractIntegrationTest {
         setProfileStatus(acme, "SUSPENDED");   // ProfileSuspended → PAUSED → CampagneMiseEnPause → inactive
 
         awaitNoActiveParticipation(campaign);
-        anonymousMvc.perform(get("/r/{code}", code)).andExpect(status().isNotFound());
+        anonymousMvc.perform(get("/api/r/{code}", code)).andExpect(status().isNotFound());
     }
 
     @Test
@@ -70,6 +70,6 @@ class CampaignPauseDeactivatesParticipationsIT extends AbstractIntegrationTest {
 
         awaitNoActiveParticipation(paused);
         assertThat(activeParticipationsOf(untouched)).isEqualTo(1);
-        anonymousMvc.perform(get("/r/{code}", code)).andExpect(status().is3xxRedirection());
+        anonymousMvc.perform(get("/api/r/{code}", code)).andExpect(status().is3xxRedirection());
     }
 }

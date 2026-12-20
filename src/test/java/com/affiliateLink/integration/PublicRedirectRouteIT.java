@@ -16,19 +16,19 @@ class PublicRedirectRouteIT extends AbstractIntegrationTest {
 
     @Test
     void anAnonymousVisitorReachesTheRouteAndGetsA404NotA401() throws Exception {
-        anonymousMvc.perform(get("/r/{code}", "inconnu00"))
+        anonymousMvc.perform(get("/api/r/{code}", "inconnu00"))
                 .andExpect(problem(HttpStatus.NOT_FOUND));
     }
 
     @Test
     void onlyGetIsOpen() throws Exception {
-        anonymousMvc.perform(post("/r/{code}", "inconnu00"))
+        anonymousMvc.perform(post("/api/r/{code}", "inconnu00"))
                 .andExpect(problem(HttpStatus.UNAUTHORIZED));
     }
 
     @Test
     void aDeeperPathIsNotOpen() throws Exception {
-        anonymousMvc.perform(get("/r/{code}/autre", "inconnu00"))
+        anonymousMvc.perform(get("/api/r/{code}/autre", "inconnu00"))
                 .andExpect(problem(HttpStatus.UNAUTHORIZED));
     }
 
@@ -38,7 +38,7 @@ class PublicRedirectRouteIT extends AbstractIntegrationTest {
     void anAnonymousVisitorIsRedirectedWith302() throws Exception {
         String code = codeOfAJoinedCampaign();
 
-        anonymousMvc.perform(get("/r/{code}", code))
+        anonymousMvc.perform(get("/api/r/{code}", code))
                 .andExpect(status().isFound())
                 .andExpect(header().string("Location", startsWith("https://example.com?aff_click_id=")));
 
@@ -50,7 +50,7 @@ class PublicRedirectRouteIT extends AbstractIntegrationTest {
         String code = codeOfAJoinedCampaign();
         jdbcTemplate.update("UPDATE affiliate_participations SET active = false WHERE code = ?", code);
 
-        anonymousMvc.perform(get("/r/{code}", code))
+        anonymousMvc.perform(get("/api/r/{code}", code))
                 .andExpect(problem(HttpStatus.NOT_FOUND))
                 .andExpect(header().doesNotExist("Location"));
 

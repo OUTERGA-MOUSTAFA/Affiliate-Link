@@ -282,7 +282,7 @@ abstract class AbstractIntegrationTest {
 
     /** Un visiteur ouvre le lien d'affiliation : renvoie l'aff_click_id de la redirection 302. */
     protected UUID clickOn(String code) throws Exception {
-        String location = anonymousMvc.perform(get("/r/{code}", code))
+        String location = anonymousMvc.perform(get("/api/r/{code}", code))
                 .andExpect(status().isFound())
                 .andReturn().getResponse().getHeader(HttpHeaders.LOCATION);
         return UUID.fromString(UriComponentsBuilder.fromUriString(location).build()

@@ -44,7 +44,7 @@ class ParticipationJourneyIT extends AbstractIntegrationTest {
                 .andReturn().getResponse().getContentAsString();
 
         String code = JsonPath.read(json, "$.code");
-        assertThat((String) JsonPath.read(json, "$.link")).endsWith("/r/" + code);
+        assertThat((String) JsonPath.read(json, "$.link")).endsWith("/api/r/" + code);
     }
 
     @Test
