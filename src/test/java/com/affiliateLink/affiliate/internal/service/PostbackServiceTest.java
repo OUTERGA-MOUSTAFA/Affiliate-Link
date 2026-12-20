@@ -30,6 +30,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import com.affiliateLink.affiliate.internal.config.AffiliateProperties;
 import com.affiliateLink.affiliate.internal.dto.PostbackRequest;
 import com.affiliateLink.affiliate.internal.entity.Click;
 import com.affiliateLink.affiliate.internal.entity.Conversion;
@@ -74,7 +75,8 @@ class PostbackServiceTest {
     @BeforeEach
     void setUp() {
         postbackService = new PostbackServiceImpl(conversionRepository, clickRepository, participationRepository,
-                offerApi, commissionRecorder, Clock.fixed(INSTANT, ZONE), THIRTY_DAYS);
+                offerApi, commissionRecorder, Clock.fixed(INSTANT, ZONE),
+                new AffiliateProperties("non-utilisé-ici", Duration.ofMinutes(10), THIRTY_DAYS));
     }
 
     @Test

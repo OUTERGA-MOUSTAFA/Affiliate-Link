@@ -13,8 +13,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import com.affiliateLink.affiliate.internal.config.AffiliateProperties;
 import com.affiliateLink.affiliate.internal.repository.ClickRepository;
-import com.affiliateLink.affiliate.internal.service.support.BillableClickPolicy;
 
 @ExtendWith(MockitoExtension.class)
 class BillableClickPolicyTest {
@@ -22,11 +22,17 @@ class BillableClickPolicyTest {
     private static final LocalDateTime NOW = LocalDateTime.of(2026, 12, 8, 12, 0);
     private static final String HASH = "a".repeat(64);
 
-    @Mock ClickRepository clickRepository;
+    @Mock
+    ClickRepository clickRepository;
+
+    /** Seule la fenêtre de facturation compte ici ; les autres valeurs sont valides mais neutres. */
+    private static AffiliateProperties window(Duration billableClickWindow) {
+        return new AffiliateProperties("non-utilisé-ici", billableClickWindow, Duration.ofDays(30));
+    }
 
     @Test
     void aFirstClickIsBillable() {
-        BillableClickPolicy policy = new BillableClickPolicy(clickRepository, Duration.ofMinutes(10));
+        BillableClickPolicy policy = new BillableClickPolicy(clickRepository, window(Duration.ofMinutes(10)));
         when(clickRepository.existsByParticipationIdAndIpHashAndBillableTrueAndCreatedAtAfter(
                 1L, HASH, NOW.minusMinutes(10))).thenReturn(false);
 
@@ -35,7 +41,7 @@ class BillableClickPolicyTest {
 
     @Test
     void aRepeatedClickInsideTheWindowIsNotBillable() {
-        BillableClickPolicy policy = new BillableClickPolicy(clickRepository, Duration.ofMinutes(10));
+        BillableClickPolicy policy = new BillableClickPolicy(clickRepository, window(Duration.ofMinutes(10)));
         when(clickRepository.existsByParticipationIdAndIpHashAndBillableTrueAndCreatedAtAfter(
                 1L, HASH, NOW.minusMinutes(10))).thenReturn(true);
 
@@ -44,7 +50,7 @@ class BillableClickPolicyTest {
 
     @Test
     void theConfiguredWindowIsUsed() {
-        BillableClickPolicy policy = new BillableClickPolicy(clickRepository, Duration.ofMinutes(30));
+        BillableClickPolicy policy = new BillableClickPolicy(clickRepository, window(Duration.ofMinutes(30)));
 
         policy.isBillable(1L, HASH, NOW);
 
@@ -54,9 +60,9 @@ class BillableClickPolicyTest {
 
     @Test
     void aZeroOrNegativeWindowIsRefused() {
-        assertThatThrownBy(() -> new BillableClickPolicy(clickRepository, Duration.ZERO))
+        assertThatThrownBy(() -> new BillableClickPolicy(clickRepository, window(Duration.ZERO)))
                 .isInstanceOf(IllegalStateException.class);
-        assertThatThrownBy(() -> new BillableClickPolicy(clickRepository, Duration.ofMinutes(-5)))
+        assertThatThrownBy(() -> new BillableClickPolicy(clickRepository, window(Duration.ofMinutes(-1))))
                 .isInstanceOf(IllegalStateException.class);
     }
 }

@@ -13,8 +13,16 @@ import org.springframework.core.env.SystemEnvironmentPropertySource;
 
 class PostbackPropertiesTest {
 
+    /**
+     * AffiliateConfig active aussi AffiliateProperties : on lui donne une configuration valide
+     * pour que seul affiliate.postback.* soit testé ici. Valeur de test, ce n'est pas le vrai secret.
+     */
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
-            .withUserConfiguration(PostbackConfig.class);
+            .withUserConfiguration(AffiliateConfig.class)
+            .withPropertyValues(
+                    "affiliate.ip-secret=dGVzdC1zZWNyZXQtZGUtMzItb2N0ZXRzLW1pbmltdW0hIQ==",
+                    "affiliate.billable-click-window=10m",
+                    "affiliate.attribution-window=30d");
 
     @Test
     void theLimitIsReadFromAffiliatePostbackRateLimitPerMinute() {

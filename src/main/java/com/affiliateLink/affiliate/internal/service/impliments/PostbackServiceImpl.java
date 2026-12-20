@@ -8,12 +8,12 @@ import java.util.Optional;
 import org.hibernate.exception.ConstraintViolationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.affiliateLink.affiliate.internal.config.AffiliateProperties;
 import com.affiliateLink.affiliate.internal.dto.PostbackRequest;
 import com.affiliateLink.affiliate.internal.entity.Click;
 import com.affiliateLink.affiliate.internal.entity.Conversion;
@@ -46,8 +46,8 @@ public class PostbackServiceImpl implements PostbackService {
 
     public PostbackServiceImpl(ConversionRepository conversionRepository, ClickRepository clickRepository,
             ParticipationRepository participationRepository, OfferApi offerApi,
-            CommissionRecorder commissionRecorder, Clock clock,
-            @Value("${affiliate.attribution-window}") Duration attributionWindow) {
+            CommissionRecorder commissionRecorder, Clock clock, AffiliateProperties properties) {
+        Duration attributionWindow = properties.attributionWindow();
         if (attributionWindow == null || attributionWindow.isZero() || attributionWindow.isNegative()) {
             throw new IllegalStateException("affiliate.attribution-window doit être une durée positive");
         }

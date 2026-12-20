@@ -5,6 +5,6 @@ import org.springframework.context.annotation.Configuration;
 
 /** Active PostbackProperties : un bean injectable, rempli depuis affiliate.postback.* et validé au démarrage. */
 @Configuration
-@EnableConfigurationProperties(PostbackProperties.class)
-class PostbackConfig {
+@EnableConfigurationProperties({ AffiliateProperties.class, PostbackProperties.class })
+class AffiliateConfig {
 }
