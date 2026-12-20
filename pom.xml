@@ -193,7 +193,13 @@
 						<profile>dev</profile>
 					</profiles>
 				</configuration>
-
+				<executions>
+					<execution>
+						<goals>
+							<goal>build-info</goal>
+						</goals>
+					</execution>
+				</executions>
 			</plugin>
 			
 			<plugin>
@@ -208,13 +214,7 @@
 						</path>
 					</annotationProcessorPaths>
 				</configuration>
-				<executions>
-					<execution>
-						<goals>
-							<goal>build-info</goal>
-						</goals>
-					</execution>
-				</executions>
+				
 			</plugin>
 			
 			
