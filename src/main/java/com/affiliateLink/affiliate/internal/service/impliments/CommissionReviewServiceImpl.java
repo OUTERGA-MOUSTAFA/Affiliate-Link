@@ -35,7 +35,14 @@ public class CommissionReviewServiceImpl implements CommissionReviewService {
     public Commission validate(Long commissionId) {
         Commission commission = lockedCommission(commissionId);
         commission.validate();   // 409 si déjà validée ou refusée ; UPDATE au COMMIT
-        log.info("Commission {} validée", commissionId);
+        // log.info("Commission {} validée", commissionId);
+        log.atInfo()
+                .setMessage("Commission {} validée")
+                .addArgument(commissionId)
+                .addKeyValue("event", "commission.validee")
+                .addKeyValue("decision", "validee")
+                .addKeyValue("commissionId", commissionId)
+                .log();
         return commission;
     }
 
@@ -53,8 +60,21 @@ public class CommissionReviewServiceImpl implements CommissionReviewService {
                 .orElseThrow(() -> new IllegalStateException("Budget absent pour la campagne " + campaignId));
         budget.release(commission.getAmount());   // UPDATE au COMMIT
 
-        log.info("Commission {} refusée : {} rendus à la campagne {} (restant {})",
-                commissionId, commission.getAmount(), campaignId, budget.remaining());
+        // log.info("Commission {} refusée : {} rendus à la campagne {} (restant {})",
+        //         commissionId, commission.getAmount(), campaignId, budget.remaining());
+        log.atInfo()
+                .setMessage("Commission {} refusée : {} rendus à la campagne {} (restant {})")
+                .addArgument(commissionId)
+                .addArgument(commission.getAmount())
+                .addArgument(campaignId)
+                .addArgument(budget.remaining())
+                .addKeyValue("event", "commission.refusee")
+                .addKeyValue("decision", "refusee")
+                .addKeyValue("commissionId", commissionId)
+                .addKeyValue("campaignId", campaignId)
+                .addKeyValue("montant", commission.getAmount())
+                .addKeyValue("budgetRestant", budget.remaining())
+                .log();
         return commission;
     }
 

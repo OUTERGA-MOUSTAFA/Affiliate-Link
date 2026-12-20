@@ -41,7 +41,13 @@ public class AdminProfileServiceImpl implements AdminProfileService {
         // Un admin ne se suspend pas lui-même : risque de plateforme sans
         // administrateur
         if (targetStatus == ProfileStatus.SUSPENDED && id.equals(actorId)) {
-            log.warn("Auto-suspension refused for profile {}", id);
+            // log.warn("Auto-suspension refused for profile {}", id);
+            log.atWarn()
+                    .setMessage("Auto-suspension refused for profile {}")
+                    .addArgument(id)
+                    .addKeyValue("event", "profil.auto_suspension_refusee")
+                    .addKeyValue("profileId", id)
+                    .log();
             throw new SelfSuspensionException();
         }
 
@@ -66,7 +72,15 @@ public class AdminProfileServiceImpl implements AdminProfileService {
                     // 1. couper toutes les sessions (sinon une réactivation les rendrait à nouveau
                     // valides)
                     int revoked = refreshTokenService.revokeAll(profile.getId());
-                    log.info("Profile {} suspended: {} refresh token(s) revoked", id, revoked);
+                    // log.info("Profile {} suspended: {} refresh token(s) revoked", id, revoked);
+                    log.atInfo()
+                            .setMessage("Profile {} suspended: {} refresh token(s) revoked")
+                            .addArgument(id)
+                            .addArgument(revoked)
+                            .addKeyValue("event", "profil.suspendu")
+                            .addKeyValue("profileId", id)
+                            .addKeyValue("tokensRevoques", revoked)
+                            .log();
                     // 2. prévenir les autres modules (offer met les campagnes en pause)
                     eventPublisher.publishEvent(new ProfileSuspended(profile.getId()));
                     break;
@@ -76,11 +90,31 @@ public class AdminProfileServiceImpl implements AdminProfileService {
                     throw new InvalidStatusTransitionException("Transition non supportée");
             }
         } catch (InvalidStatusTransitionException e) {
-            log.warn("Status change refused for profile {}: {} -> {}", id, previous, targetStatus);
+            // log.warn("Status change refused for profile {}: {} -> {}", id, previous, targetStatus);
+            log.atWarn()
+                    .setMessage("Status change refused for profile {}: {} -> {}")
+                    .addArgument(id)
+                    .addArgument(previous)
+                    .addArgument(targetStatus)
+                    .addKeyValue("event", "profil.transition_refusee")
+                    .addKeyValue("profileId", id)
+                    .addKeyValue("de", previous)
+                    .addKeyValue("vers", targetStatus)
+                    .log();
             throw e; // خاص يتعاود يترمى، وإلا الـ 409 كتضيع
         }
         profileRepository.save(profile);
-        log.info("Profile {} status changed: {} -> {}", id, previous, targetStatus);
+        // log.info("Profile {} status changed: {} -> {}", id, previous, targetStatus);
+        log.atInfo()
+                .setMessage("Profile {} status changed: {} -> {}")
+                .addArgument(id)
+                .addArgument(previous)
+                .addArgument(targetStatus)
+                .addKeyValue("event", "profil.statut_change")
+                .addKeyValue("profileId", id)
+                .addKeyValue("de", previous)
+                .addKeyValue("vers", targetStatus)
+                .log();
     }
 
 }

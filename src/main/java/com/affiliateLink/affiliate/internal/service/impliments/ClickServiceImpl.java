@@ -70,10 +70,26 @@ public class ClickServiceImpl implements ClickService {
         // mais le visiteur est redirigé
         if (billable && CPC.equals(campaign.payoutModel())
                 && commissionRecorder.createIfBudgetAllows(campaign, participation.getId(), click.getId()).isEmpty()) {
-            log.info("Clic {} facturable sans commission : budget épuisé (campagne {})", click.getId(), campaign.id());
+            // log.info("Clic {} facturable sans commission : budget épuisé (campagne {})", click.getId(), campaign.id());
+            log.atInfo()
+                    .setMessage("Clic facturable sans commission : budget épuisé (campagne {})")
+                    .addArgument(campaign.id())
+                    .addKeyValue("event", "clic.sans_commission")
+                    .addKeyValue("raison", "BUDGET_EPUISE")
+                    .addKeyValue("campaignId", campaign.id())
+                    .log();
         }
 
-        log.debug("Clic {} sur la participation {} (facturable={})", click.getId(), participation.getId(), billable);
+        // log.debug("Clic {} sur la participation {} (facturable={})", click.getId(), participation.getId(), billable);
+        log.atDebug()
+                .setMessage("Clic sur la participation {} (facturable={})")
+                .addArgument(participation.getId())
+                .addArgument(billable)
+                .addKeyValue("event", "clic.enregistre")
+                .addKeyValue("participationId", participation.getId())
+                .addKeyValue("campaignId", campaign.id())
+                .addKeyValue("facturable", billable)
+                .log();
         return UriComponentsBuilder.fromUriString(campaign.landingUrl())
                 .queryParam(CLICK_ID_PARAM, click.getId())
                 .build()

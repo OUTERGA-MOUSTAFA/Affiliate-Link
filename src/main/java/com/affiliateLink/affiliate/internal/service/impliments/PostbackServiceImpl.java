@@ -63,29 +63,54 @@ public class PostbackServiceImpl implements PostbackService {
     @Override
     public PostbackResult declare(Long advertiserId, PostbackRequest request) {
         // 1. Idempotence EN PREMIER : une déclaration renvoyée répond 200,
-        //    même si le clic a depuis dépassé 30 jours ou si la campagne est en pause
-        Optional<Conversion> existing =
-                conversionRepository.findByAdvertiserIdAndOrderId(advertiserId, request.orderId());
+        // même si le clic a depuis dépassé 30 jours ou si la campagne est en pause
+        Optional<Conversion> existing = conversionRepository.findByAdvertiserIdAndOrderId(advertiserId,
+                request.orderId());
         if (existing.isPresent()) {
-            log.info("Postback déjà reçu : conversion {} (advertiser {})", existing.get().getId(), advertiserId);
+            // log.info("Postback déjà reçu : conversion {} (advertiser {})", existing.get().getId(), advertiserId);
+            log.atInfo()                                   // un doublon est normal (idempotence) : INFO, pas WARN
+                    .setMessage("Postback déjà reçu : conversion {} (advertiser {})")
+                    .addArgument(existing.get().getId())
+                    .addArgument(advertiserId)
+                    .addKeyValue("event", "postback.doublon")
+                    .addKeyValue("resultat", "doublon")
+                    .addKeyValue("conversionId", existing.get().getId())
+                    .addKeyValue("advertiserId", advertiserId)
+                    .log();
             return PostbackResult.alreadyDeclared(existing.get());
         }
 
         // 2. Le clic et sa campagne : chaque refus arrête tout, rien n'est créé
         LocalDateTime now = LocalDateTime.now(clock);
+        // Click click = clickRepository.findById(request.clickId())
+        //         .orElseThrow(() -> new ResourceNotFoundException("Clic introuvable"));
         Click click = clickRepository.findById(request.clickId())
-                .orElseThrow(() -> new ResourceNotFoundException("Clic introuvable"));
+                .orElseThrow(() -> {
+                    refused("CLIC_INCONNU", advertiserId);
+                    return new ResourceNotFoundException("Clic introuvable");
+                });
         CampaignInfo campaign = campaignOf(click);
 
-        // 403 avant tout 409 : une marque n'apprend rien sur le clic d'une autre (ni son âge, ni le modèle)
+        // 403 avant tout 409 : une marque n'apprend rien sur le clic d'une autre (ni
+        // son âge, ni le modèle)
         if (!advertiserId.equals(campaign.advertiserId())) {
-            log.warn("Postback refusé : clic d'une autre marque (advertiser {})", advertiserId);
+            // log.warn("Postback refusé : clic d'une autre marque (advertiser {})", advertiserId);
+            log.atWarn()
+                    .setMessage("Postback refusé : clic d'une autre marque (advertiser {})")
+                    .addArgument(advertiserId)
+                    .addKeyValue("event", "postback.refuse")
+                    .addKeyValue("resultat", "refuse")
+                    .addKeyValue("raison", "AUTRE_MARQUE")
+                    .addKeyValue("advertiserId", advertiserId)
+                    .log();
             throw new AccessDeniedException("Clic d'une campagne d'un autre advertiser");
         }
         if (click.getCreatedAt().isBefore(now.minus(attributionWindow))) {
+            refused("FENETRE_DEPASSEE", advertiserId);
             throw new ConflictException("La fenêtre d'attribution est dépassée");
         }
         if (!request.type().isPaidBy(campaign.payoutModel())) {
+            refused("TYPE_INCOMPATIBLE", advertiserId);
             throw new ConflictException("Le type " + request.type()
                     + " ne correspond pas au modèle " + campaign.payoutModel() + " de la campagne");
         }
@@ -103,11 +128,35 @@ public class PostbackServiceImpl implements PostbackService {
             throw ex;
         }
 
-        // 4. La commission, dans la même transaction : budget épuisé → 409 et la conversion est annulée
+        // 4. La commission, dans la même transaction : budget épuisé → 409 et la
+        // conversion est annulée
         commissionRecorder.create(campaign, click.getParticipationId(), click.getId(), conversion.getId());
 
-        log.info("Conversion {} créée (advertiser {}, type {})", conversion.getId(), advertiserId, request.type());
+        // log.info("Conversion {} créée (advertiser {}, type {})", conversion.getId(), advertiserId, request.type());
+        log.atInfo()
+                .setMessage("Conversion {} créée (advertiser {}, type {})")
+                .addArgument(conversion.getId())
+                .addArgument(advertiserId)
+                .addArgument(request.type())
+                .addKeyValue("event", "postback.accepte")
+                .addKeyValue("resultat", "accepte")
+                .addKeyValue("conversionId", conversion.getId())
+                .addKeyValue("advertiserId", advertiserId)
+                .addKeyValue("type", request.type())
+                .log();
         return PostbackResult.created(conversion);
+    }
+
+    /** Refus d'un postback : la raison (valeurs fixes, comme le tag de la métrique) et l'advertiser, rien d'autre. */
+    private static void refused(String raison, Long advertiserId) {
+        log.atWarn()
+                .setMessage("Postback refusé : {}")
+                .addArgument(raison)
+                .addKeyValue("event", "postback.refuse")
+                .addKeyValue("resultat", "refuse")
+                .addKeyValue("raison", raison)
+                .addKeyValue("advertiserId", advertiserId)
+                .log();
     }
 
     private static boolean isConstraint(DataIntegrityViolationException ex, String name) {

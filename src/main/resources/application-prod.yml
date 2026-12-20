@@ -25,3 +25,11 @@ logging:
       max-file-size: 10MB
       max-history: 30                     # jours conservés
       total-size-cap: 1GB
+  
+structured:
+  format:
+    console: ecs
+    file: ecs
+  ecs:
+    service:
+      environment: prod     # name vient de spring.application.name

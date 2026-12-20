@@ -40,7 +40,12 @@ public class PublisherServiceImpl implements PublisherService {
 
         // check unicité (publishers + advertisers)
         if (profileRepository.existsByEmail(request.email())) {
-            log.warn("Publisher creation refused: email already used");
+            // log.warn("Publisher creation refused: email already used");
+            log.atWarn()
+                    .setMessage("Publisher creation refused: email already used")
+                    .addKeyValue("event", "publisher.creation_refusee")
+                    .addKeyValue("raison", "EMAIL_DEJA_UTILISE")
+                    .log();
             throw new DuplicateEmailException();
         }
         Publisher publisher = new Publisher(
@@ -48,7 +53,13 @@ public class PublisherServiceImpl implements PublisherService {
                 request.niche(), request.bio(), request.country());
         // status = PENDING
         Publisher saved = publisherRepository.save(publisher);
-        log.info("Publisher created: id={}", saved.getId());
+        // log.info("Publisher created: id={}", saved.getId());
+        log.atInfo()
+                .setMessage("Publisher created: id={}")
+                .addArgument(saved.getId())
+                .addKeyValue("event", "publisher.cree")
+                .addKeyValue("profileId", saved.getId())
+                .log();
         return saved;
     }
 

@@ -33,6 +33,12 @@ class RefreshTokenPurge {
     @Transactional
     public void purgeExpired() {
         int deleted = refreshTokenRepository.deleteExpiredBefore(Instant.now());
-        log.info("Expired refresh tokens purged: {}", deleted);   // un nombre, aucune donnée personnelle loi CNDP
+        // log.info("Expired refresh tokens purged: {}", deleted);   // un nombre, aucune donnée personnelle loi CNDP
+        log.atInfo()
+                .setMessage("Expired refresh tokens purged: {}")
+                .addArgument(deleted)
+                .addKeyValue("event", "refresh_tokens.purges")
+                .addKeyValue("nombre", deleted)
+                .log();   // un nombre, aucune donnée personnelle loi CNDP
     }
 }

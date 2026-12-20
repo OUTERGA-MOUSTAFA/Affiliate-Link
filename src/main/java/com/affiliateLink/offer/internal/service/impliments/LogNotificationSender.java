@@ -16,8 +16,20 @@ public class LogNotificationSender implements NotificationSender {
         @Override
     public void send(List<String> recipients, String subject, String message) {
         // INFO : seulement le nombre (pas d'adresse, pas de nom d'entreprise dans le sujet)
-        log.info("Notification sent to {} publisher(s)", recipients.size());
+        // log.info("Notification sent to {} publisher(s)", recipients.size());
+        log.atInfo()
+                .setMessage("Notification sent to {} publisher(s)")
+                .addArgument(recipients.size())
+                .addKeyValue("event", "notification.envoyee")
+                .addKeyValue("destinataires", recipients.size())
+                .log();
         // DEBUG (dev uniquement) : contenu complet
-        log.debug("Notification subject: {} / body: {}", subject, message);
+        // log.debug("Notification subject: {} / body: {}", subject, message);
+        log.atDebug()
+                .setMessage("Notification subject: {} / body: {}")
+                .addArgument(subject)
+                .addArgument(message)
+                .addKeyValue("event", "notification.contenu")
+                .log();
     }
 }

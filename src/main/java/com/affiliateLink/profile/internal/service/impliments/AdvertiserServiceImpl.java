@@ -38,7 +38,12 @@ private final PasswordEncoder passwordEncoder;
     public Advertiser creaAdvertiser(AdvertiserCreateRequest request) {
 
         if (profileRepository.existsByEmail(request.email())) {
-            log.warn("Advertiser creation refused: email already used");
+            // log.warn("Advertiser creation refused: email already used");
+            log.atWarn()
+                    .setMessage("Advertiser creation refused: email already used")
+                    .addKeyValue("event", "advertiser.creation_refusee")
+                    .addKeyValue("raison", "EMAIL_DEJA_UTILISE")
+                    .log();
             throw new DuplicateEmailException();
         }
 
@@ -50,7 +55,13 @@ private final PasswordEncoder passwordEncoder;
                 request.siteWeb()
                 );
         Advertiser saved = advertiserRepository.save(advertiser);
-        log.info("Advertiser created: id={}", saved.getId());
+        // log.info("Advertiser created: id={}", saved.getId());
+        log.atInfo()
+                .setMessage("Advertiser created: id={}")
+                .addArgument(saved.getId())
+                .addKeyValue("event", "advertiser.cree")
+                .addKeyValue("profileId", saved.getId())
+                .log();
         return saved;
     }
 
