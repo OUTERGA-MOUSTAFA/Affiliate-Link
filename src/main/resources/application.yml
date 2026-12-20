@@ -1,6 +1,4 @@
 spring:
-  config:
-    import: optional:file:.env[.properties]
   application:
     name: affiliatelink
   modulith:
@@ -11,12 +9,12 @@ spring:
           enabled: false
   docker:
     compose:
-      enabled: true
+      enabled: false            # activé seulement en dev
       lifecycle-management: start-only
   datasource:
-    url: ${DB_URL:jdbc:postgresql://127.0.0.1:5433/affiliatelink}   # défaut : base locale (docker compose)
-    username: ${DB_USERNAME:postgres}
-    password: ${DB_PASSWORD}                                         # pas de défaut : secret
+    url: ${DB_URL}              # aucune valeur par défaut : chaque profil la fournit
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}                                       # pas de défaut : secret
     driver-class-name: org.postgresql.Driver
   data:
     web:

@@ -1,4 +1,14 @@
 # Profil dev : SPRING_PROFILES_ACTIVE=dev
+spring:
+  config:
+    import: optional:file:.env[.properties]   # secrets locaux, fichier ignoré par git
+  docker:
+    compose:
+      enabled: true
+      lifecycle-management: start-only
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://127.0.0.1:5433/affiliatelink}
+    username: ${DB_USERNAME:postgres}
 # Tout voir pour comprendre ; jamais de TRACE sur org.hibernate.orm.jdbc.bind (valeurs : emails, hash).
 logging:
   level:

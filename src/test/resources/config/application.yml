@@ -1,3 +1,7 @@
+# Active le profil test pour tous les tests (Maven, CI, IDE) ; ce fichier n'est pas dans le JAR.
+spring:
+  profiles:
+    active: test
 jwt:
   secret: dGVzdC1zZWNyZXQtYWZmaWxpYXRlbGluay0yNTZiaXRzIQ==
   refresh-purge-cron: "-"        # pas de tâche planifiée pendant les tests
