@@ -10,5 +10,11 @@ services:
     volumes:
       - affiliatelink-data:/var/lib/postgresql
 
+  lgtm:
+    image: grafana/otel-lgtm:0.44.0       # tag réel depuis hub.docker.com/r/grafana/otel-lgtm/tags
+    ports:
+      - "3000:3000"   # Grafana (admin / admin, en local seulement)
+      - "4318:4318"   # OTLP HTTP
+
 volumes:
   affiliatelink-data:

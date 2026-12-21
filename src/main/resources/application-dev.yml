@@ -15,3 +15,12 @@ logging:
     com.affiliateLink: DEBUG
     org.springframework.security: DEBUG   # décisions de la chaîne de filtres (401 / 403)
     org.hibernate.SQL: DEBUG              # requêtes avec des ?, sans les valeurs
+
+management:
+  tracing:
+    sampling:
+      probability: 1.0       # toutes les requêtes tracées (démo)
+  otlp:
+    metrics:
+      export:
+        step: 10s            # au lieu d'1 min : les courbes bougent vite pendant la démo
