@@ -36,3 +36,19 @@ logging:
 management:
   server:
     port: 8081      # actuator sur un port interne, jamais ouvert vers Internet
+  tracing:
+    sampling:
+      probability: 0.1       # 10 % des requêtes : le coût reste raisonnable
+  opentelemetry:
+    tracing:
+      export:
+        otlp:
+          endpoint: ${OTEL_TRACES_ENDPOINT}
+    logging:
+      export:
+        otlp:
+          endpoint: ${OTEL_LOGS_ENDPOINT}
+  otlp:
+    metrics:
+      export:
+        url: ${OTEL_METRICS_ENDPOINT}

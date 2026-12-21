@@ -73,7 +73,9 @@ management:
       enabled: true                      # publie les clés info.* ci-dessous (désactivé par défaut depuis Boot 3)
     java:
       enabled: true
-
+  opentelemetry:
+    resource-attributes:
+      deployment.environment: ${spring.profiles.active:aucun}   # service.name vient de spring.application.name
 info:
   app:
     name: ${spring.application.name}
