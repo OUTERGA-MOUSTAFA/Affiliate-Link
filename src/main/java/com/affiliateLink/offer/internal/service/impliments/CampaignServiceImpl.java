@@ -103,7 +103,7 @@ public class CampaignServiceImpl implements CampaignService {
         try {
             switch (targeStatus) {
                 case ACTIVE -> activate(campaign);
-                case PAUSED -> campaignLifecycle.pause(campaign, Motif.MANUEL);
+                case PAUSED -> campaignLifecycle.pause(campaign, Motif.MANUEL);// offerMetrics.pause(motif)
                 case ENDED -> campaignLifecycle.end(campaign, Motif.MANUEL);
                 default -> throw new InvalidStatusTransitionException("A campaign cannot go back to " + targeStatus);
             }
@@ -140,6 +140,7 @@ public class CampaignServiceImpl implements CampaignService {
         campaignRepository.findByOfferIdAndStatus(campaign.getOffer().getId(), CampaignStatus.ACTIVE)
                 .filter(current -> !current.getId().equals(campaign.getId()))
                 .ifPresent(current -> {
+                    // offerMetrics.pause(motif)
                     campaignLifecycle.pause(current, Motif.REMPLACEMENT); // l'ancienne campagne est annoncée
                     campaignRepository.saveAndFlush(current); // إلى قاعدة البيانات دون الانتظار حتى تنتهي الدالة تعني
                                                               // حفظ التعديلات وإرسالها فوراً

@@ -33,10 +33,13 @@ import com.affiliateLink.common.Niche;
 import com.affiliateLink.offer.internal.entity.Offer;
 import com.affiliateLink.offer.internal.entity.PayoutModel;
 import com.affiliateLink.offer.internal.mapper.CampaignMapper;
+import com.affiliateLink.offer.internal.metrics.OfferMetrics;
 import com.affiliateLink.offer.internal.repository.CampaignRepository;
 import com.affiliateLink.offer.internal.repository.OfferRepository;
 import com.affiliateLink.offer.internal.service.impliments.CampaignServiceImpl;
 import com.affiliateLink.profile.ProfileApi;
+
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 
 @ExtendWith(MockitoExtension.class)
 class CampaignServiceTest {
@@ -52,7 +55,8 @@ class CampaignServiceTest {
     ProfileApi profileApi;
 
     // ---- الـ service الحقيقي، كيتحقن فيه الممثلين ----
-    @Mock ApplicationEventPublisher events;
+    @Mock
+    ApplicationEventPublisher events;
     CampaignServiceImpl campaignService;
     private final LocalDate today = LocalDate.now();
 
@@ -77,7 +81,7 @@ class CampaignServiceTest {
     @BeforeEach
     void setUp() {
         campaignService = new CampaignServiceImpl(campaignRepository, offerRepository, campaignMapper,
-                profileApi, new CampaignLifecycle(events));
+                profileApi, new CampaignLifecycle(events, new OfferMetrics(new SimpleMeterRegistry())));
     }
 
     // ---- create() ----
@@ -138,7 +142,7 @@ class CampaignServiceTest {
         assertEquals(CampaignStatus.PAUSED, old.getStatus());
         assertEquals(CampaignStatus.ACTIVE, next.getStatus());
         verify(campaignRepository).saveAndFlush(old); // كتكتب قبل
-        verify(events).publishEvent(new CampagneMiseEnPause(old.getId() , "PAUSED", Motif.REMPLACEMENT));
+        verify(events).publishEvent(new CampagneMiseEnPause(old.getId(), "PAUSED", Motif.REMPLACEMENT));
     }
 
     @Test

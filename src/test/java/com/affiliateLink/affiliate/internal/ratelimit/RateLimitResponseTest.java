@@ -26,11 +26,17 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.affiliateLink.MutableClock;
 import com.affiliateLink.affiliate.internal.config.PostbackProperties;
+import com.affiliateLink.affiliate.internal.metrics.AffiliateMetrics;
 import com.affiliateLink.common.GlobalExceptionHandler;
 import com.affiliateLink.profile.CurrentProfile;
 import com.affiliateLink.profile.Role;
 
-/** De l'intercepteur à la réponse HTTP : la 6e déclaration de la minute reçoit 429 + Retry-After et n'est pas traitée. */
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+
+/**
+ * De l'intercepteur à la réponse HTTP : la 6e déclaration de la minute reçoit
+ * 429 + Retry-After et n'est pas traitée.
+ */
 class RateLimitResponseTest {
 
     private final AtomicInteger treated = new AtomicInteger();
@@ -40,8 +46,8 @@ class RateLimitResponseTest {
     @BeforeEach
     void setUp() {
         clock = new MutableClock(Instant.parse("2026-12-13T10:00:00Z"));
-        PostbackRateLimitInterceptor interceptor =
-                new PostbackRateLimitInterceptor(new PostbackRateLimiter(new PostbackProperties(5), clock));
+        PostbackRateLimitInterceptor interceptor = new PostbackRateLimitInterceptor(new PostbackRateLimiter(
+                new PostbackProperties(5), clock, new AffiliateMetrics(new SimpleMeterRegistry())));
         mockMvc = MockMvcBuilders.standaloneSetup(new FakePostbackController(treated))
                 .addMappedInterceptors(new String[] { "/api/postbacks/**" }, interceptor)
                 .setControllerAdvice(new GlobalExceptionHandler())
@@ -66,7 +72,7 @@ class RateLimitResponseTest {
                 .andExpect(problem(HttpStatus.TOO_MANY_REQUESTS))
                 .andExpect(header().string(HttpHeaders.RETRY_AFTER, "48"));
 
-        assertThat(treated).hasValue(5);   // « La déclaration n'est pas traitée » (7.1.2)
+        assertThat(treated).hasValue(5); // « La déclaration n'est pas traitée » (7.1.2)
     }
 
     @Test
@@ -80,7 +86,10 @@ class RateLimitResponseTest {
         assertThat(treated).hasValue(6);
     }
 
-    /** Remplace PostbackController : compte seulement les déclarations qui l'atteignent. */
+    /**
+     * Remplace PostbackController : compte seulement les déclarations qui
+     * l'atteignent.
+     */
     @RestController
     static class FakePostbackController {
         private final AtomicInteger treated;

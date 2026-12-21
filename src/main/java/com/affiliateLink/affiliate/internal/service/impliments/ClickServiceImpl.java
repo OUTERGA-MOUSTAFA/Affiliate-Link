@@ -12,6 +12,7 @@ import org.springframework.web.util.UriComponentsBuilder;
 
 import com.affiliateLink.affiliate.internal.entity.Click;
 import com.affiliateLink.affiliate.internal.entity.Participation;
+import com.affiliateLink.affiliate.internal.metrics.AffiliateMetrics;
 import com.affiliateLink.affiliate.internal.repository.ClickRepository;
 import com.affiliateLink.affiliate.internal.repository.ParticipationRepository;
 import com.affiliateLink.affiliate.internal.service.ClickService;
@@ -38,10 +39,11 @@ public class ClickServiceImpl implements ClickService {
     private final Clock clock;
     private final CommissionRecorder commissionRecorder;
     private static final String CPC = "CPC";
-
+        private final AffiliateMetrics metrics;
     public ClickServiceImpl(ParticipationRepository participationRepository, ClickRepository clickRepository,
             OfferApi offerApi, IpHasher ipHasher, BillableClickPolicy billableClickPolicy, Clock clock,
-            CommissionRecorder commissionRecorder) {
+            CommissionRecorder commissionRecorder, AffiliateMetrics metrics) {
+        this.metrics = metrics;
         this.participationRepository = participationRepository;
         this.clickRepository = clickRepository;
         this.offerApi = offerApi;
@@ -65,7 +67,8 @@ public class ClickServiceImpl implements ClickService {
         boolean billable = billableClickPolicy.isBillable(participation.getId(), ipHash, now);
 
         Click click = clickRepository.save(new Click(participation.getId(), ipHash, billable, now));
-        
+        metrics.clic(billable);
+
         // CPC : un clic facturable est payé. Budget insuffisant : pas de commission,
         // mais le visiteur est redirigé
         if (billable && CPC.equals(campaign.payoutModel())

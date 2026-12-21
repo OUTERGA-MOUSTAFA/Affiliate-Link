@@ -33,6 +33,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import com.affiliateLink.affiliate.internal.entity.CampaignBudget;
 import com.affiliateLink.affiliate.internal.entity.Commission;
 import com.affiliateLink.affiliate.internal.entity.CommissionStatus;
+import com.affiliateLink.affiliate.internal.metrics.AffiliateMetrics;
 import com.affiliateLink.affiliate.internal.repository.CampaignBudgetRepository;
 import com.affiliateLink.affiliate.internal.repository.CommissionRepository;
 import com.affiliateLink.affiliate.internal.service.support.CampaignBudgetInitializer;
@@ -41,6 +42,8 @@ import com.affiliateLink.affiliate.internal.service.support.CommissionRecorder;
 import com.affiliateLink.common.BudgetEpuise;
 import com.affiliateLink.common.ConflictException;
 import com.affiliateLink.offer.CampaignInfo;
+
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 
 @ExtendWith(MockitoExtension.class)
 class CommissionRecorderTest {
@@ -81,7 +84,8 @@ class CommissionRecorderTest {
     @BeforeEach
     void setUp() {
         recorder = new CommissionRecorder(calculator, budgetInitializer, campaignBudgetRepository,
-                commissionRepository, Clock.fixed(INSTANT, ZONE), eventPublisher);
+                commissionRepository, Clock.fixed(INSTANT, ZONE), eventPublisher,
+                new AffiliateMetrics(new SimpleMeterRegistry()));
     }
 
     @Test
@@ -179,12 +183,12 @@ class CommissionRecorderTest {
                 .hasValueSatisfying(commission -> assertThat(commission.getConversionId()).isNull());
     }
 
-        // ---------- BudgetEpuise ----------
+    // ---------- BudgetEpuise ----------
 
     @Test
     void theCommissionThatLeavesLessThanOneMoreCommissionPublishesBudgetEpuise() {
         givenAmount("400.00");
-        givenBudget("1000.00", "400.00");   // après réservation : 800 engagés, 200 restants < 400
+        givenBudget("1000.00", "400.00"); // après réservation : 800 engagés, 200 restants < 400
 
         recorder.create(campaign, PARTICIPATION_ID, CLICK_ID, null);
 
@@ -194,7 +198,7 @@ class CommissionRecorderTest {
     @Test
     void enoughForAnotherCommissionPublishesNothing() {
         givenAmount("400.00");
-        givenBudget("1000.00", "0");        // après réservation : 600 restants ≥ 400
+        givenBudget("1000.00", "0"); // après réservation : 600 restants ≥ 400
 
         recorder.create(campaign, PARTICIPATION_ID, CLICK_ID, null);
 
@@ -204,7 +208,7 @@ class CommissionRecorderTest {
     @Test
     void exactlyOneMoreCommissionLeftPublishesNothing() {
         givenAmount("250.00");
-        givenBudget("1000.00", "500.00");   // après réservation : 250 restants = 250 : encore une
+        givenBudget("1000.00", "500.00"); // après réservation : 250 restants = 250 : encore une
 
         recorder.create(campaign, PARTICIPATION_ID, CLICK_ID, null);
 
@@ -214,7 +218,7 @@ class CommissionRecorderTest {
     @Test
     void aRefusedCommissionDoesNotPublishAgain() {
         givenAmount("400.00");
-        givenBudget("1000.00", "800.00");   // 200 restants : refusée
+        givenBudget("1000.00", "800.00"); // 200 restants : refusée
 
         assertThat(recorder.createIfBudgetAllows(campaign, PARTICIPATION_ID, CLICK_ID)).isEmpty();
 

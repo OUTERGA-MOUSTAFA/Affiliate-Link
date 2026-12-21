@@ -35,7 +35,7 @@ class ProfileSuspendedListener {
                                                     * advertiser li status dyale active
                                                     */
                 .findByOfferAdvertiserIdAndStatus(event.profileId(), CampaignStatus.ACTIVE);
-
+                                    // f metrix: offerMetrics.pause(motif)
         active.forEach(campaign -> campaignLifecycle.pause(campaign, Motif.SUSPENSION_ADVERTISER));// hna katgolih dez
                                                                                                    // 3la kela compaign
                                                                                                    // o dir liha pause

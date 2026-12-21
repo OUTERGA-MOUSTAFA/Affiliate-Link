@@ -26,9 +26,12 @@ import com.affiliateLink.offer.CampagneMiseEnPause;
 import com.affiliateLink.offer.internal.entity.Campaign;
 import com.affiliateLink.offer.internal.entity.CampaignStatus;
 import com.affiliateLink.offer.internal.entity.PayoutModel;
+import com.affiliateLink.offer.internal.metrics.OfferMetrics;
 import com.affiliateLink.offer.internal.repository.CampaignRepository;
 import com.affiliateLink.offer.internal.service.CampaignLifecycle;
 import com.affiliateLink.offer.internal.service.impliments.CampaignServiceImpl;
+
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 
 @ExtendWith(MockitoExtension.class)
 class BudgetEpuiseListenerTest {
@@ -44,7 +47,7 @@ class BudgetEpuiseListenerTest {
     @BeforeEach
     void setUp() {
         // vrai CampaignLifecycle : on vérifie à la fois le statut et l'événement publié
-        listener = new BudgetEpuiseListener(campaignRepository, new CampaignLifecycle(events));
+        listener = new BudgetEpuiseListener(campaignRepository, new CampaignLifecycle(events, new OfferMetrics(new SimpleMeterRegistry())));
     }
 
     @Test

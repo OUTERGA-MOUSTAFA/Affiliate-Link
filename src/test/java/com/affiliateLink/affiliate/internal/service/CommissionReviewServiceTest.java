@@ -16,6 +16,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.beans.BeanUtils;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -24,12 +25,15 @@ import com.affiliateLink.affiliate.internal.entity.CampaignBudget;
 import com.affiliateLink.affiliate.internal.entity.Commission;
 import com.affiliateLink.affiliate.internal.entity.CommissionStatus;
 import com.affiliateLink.affiliate.internal.entity.Participation;
+import com.affiliateLink.affiliate.internal.metrics.AffiliateMetrics;
 import com.affiliateLink.affiliate.internal.repository.CampaignBudgetRepository;
 import com.affiliateLink.affiliate.internal.repository.CommissionRepository;
 import com.affiliateLink.affiliate.internal.repository.ParticipationRepository;
 import com.affiliateLink.affiliate.internal.service.impliments.CommissionReviewServiceImpl;
 import com.affiliateLink.common.InvalidStatusTransitionException;
 import com.affiliateLink.common.ResourceNotFoundException;
+
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 
 @ExtendWith(MockitoExtension.class)
 class CommissionReviewServiceTest {
@@ -39,6 +43,7 @@ class CommissionReviewServiceTest {
     private static final long CREME_SOLAIRE = 7L;
     private static final String COMMANDE_ANNULEE = "commande annulée";
 
+    @Spy AffiliateMetrics metrics = new AffiliateMetrics(new SimpleMeterRegistry());
     @Mock CommissionRepository commissionRepository;
     @Mock ParticipationRepository participationRepository;
     @Mock CampaignBudgetRepository campaignBudgetRepository;

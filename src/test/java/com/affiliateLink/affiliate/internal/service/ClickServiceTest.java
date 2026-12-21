@@ -30,6 +30,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import com.affiliateLink.affiliate.internal.entity.Click;
 import com.affiliateLink.affiliate.internal.entity.Commission;
 import com.affiliateLink.affiliate.internal.entity.Participation;
+import com.affiliateLink.affiliate.internal.metrics.AffiliateMetrics;
 import com.affiliateLink.affiliate.internal.repository.ClickRepository;
 import com.affiliateLink.affiliate.internal.repository.ParticipationRepository;
 import com.affiliateLink.affiliate.internal.service.impliments.ClickServiceImpl;
@@ -39,6 +40,8 @@ import com.affiliateLink.affiliate.internal.service.support.IpHasher;
 import com.affiliateLink.common.ResourceNotFoundException;
 import com.affiliateLink.offer.CampaignInfo;
 import com.affiliateLink.offer.OfferApi;
+
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 
 @ExtendWith(MockitoExtension.class)
 class ClickServiceTest {
@@ -64,9 +67,10 @@ class ClickServiceTest {
     @BeforeEach
     void setUp() {
         clickService = new ClickServiceImpl(participationRepository, clickRepository, offerApi, ipHasher,
-                billableClickPolicy, Clock.fixed(INSTANT, ZONE), commissionRecorder);
+                billableClickPolicy, Clock.fixed(INSTANT, ZONE), commissionRecorder, new AffiliateMetrics(new SimpleMeterRegistry()));
         participation = new Participation(7L, 12L, CODE);
         ReflectionTestUtils.setField(participation, "id", 1L);
+        
     }
 
     // ---------- cas nominal ----------

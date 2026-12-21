@@ -36,6 +36,7 @@ import com.affiliateLink.affiliate.internal.entity.Click;
 import com.affiliateLink.affiliate.internal.entity.Conversion;
 import com.affiliateLink.affiliate.internal.entity.ConversionType;
 import com.affiliateLink.affiliate.internal.entity.Participation;
+import com.affiliateLink.affiliate.internal.metrics.AffiliateMetrics;
 import com.affiliateLink.affiliate.internal.repository.ClickRepository;
 import com.affiliateLink.affiliate.internal.repository.ConversionRepository;
 import com.affiliateLink.affiliate.internal.repository.ParticipationRepository;
@@ -45,6 +46,9 @@ import com.affiliateLink.common.ConflictException;
 import com.affiliateLink.common.ResourceNotFoundException;
 import com.affiliateLink.offer.CampaignInfo;
 import com.affiliateLink.offer.OfferApi;
+
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 
 @ExtendWith(MockitoExtension.class)
 class PostbackServiceTest {
@@ -59,7 +63,7 @@ class PostbackServiceTest {
     private static final Duration THIRTY_DAYS = Duration.ofDays(30);
     private static final LocalDateTime NOW = LocalDateTime.ofInstant(INSTANT, ZONE);
     private static final long KARIM = 21L;
-    
+
     @Mock
     ClickRepository clickRepository;
     @Mock
@@ -72,11 +76,14 @@ class PostbackServiceTest {
     CommissionRecorder commissionRecorder;
     private PostbackServiceImpl postbackService;
 
+    private final SimpleMeterRegistry registry = new SimpleMeterRegistry();
+
     @BeforeEach
     void setUp() {
         postbackService = new PostbackServiceImpl(conversionRepository, clickRepository, participationRepository,
                 offerApi, commissionRecorder, Clock.fixed(INSTANT, ZONE),
-                new AffiliateProperties("non-utilisé-ici", Duration.ofMinutes(10), THIRTY_DAYS));
+                new AffiliateProperties("non-utilisé-ici", Duration.ofMinutes(10), THIRTY_DAYS),
+                new AffiliateMetrics(registry));
     }
 
     @Test
@@ -218,10 +225,13 @@ class PostbackServiceTest {
                 .isInstanceOf(ConflictException.class);
     }
 
-    /** Un clic de « age » sur une campagne de cet advertiser, avec ce modèle de rémunération. */
+    /**
+     * Un clic de « age » sur une campagne de cet advertiser, avec ce modèle de
+     * rémunération.
+     */
     private void givenAClick(long campaignId, long owner, String payoutModel, Duration age) {
         Click click = new Click(1L, "a".repeat(64), true, NOW.minus(age));
-        ReflectionTestUtils.setField(click, "id", CLICK_ID);   // simule l'UUID généré par Hibernate
+        ReflectionTestUtils.setField(click, "id", CLICK_ID); // simule l'UUID généré par Hibernate
         Participation participation = new Participation(campaignId, 12L, "aB3dE5gH7j");
         when(clickRepository.findById(CLICK_ID)).thenReturn(Optional.of(click));
         when(participationRepository.findById(1L)).thenReturn(Optional.of(participation));
@@ -266,4 +276,15 @@ class PostbackServiceTest {
         assertThatThrownBy(() -> postbackService.declare(SALMA, CMD_1001))
                 .isInstanceOf(ConflictException.class).hasMessage("Budget épuisé");
     }
+
+    @Test
+    void aClickOlderThanTheWindowIsCountedAsRefusedFenetreDepassee() {
+        givenSalmasCpaClick(Duration.ofDays(31));
+
+        assertThatThrownBy(() -> postbackService.declare(SALMA, CMD_1001)).isInstanceOf(ConflictException.class);
+
+        assertThat(registry.get("affiliate.postbacks")
+                .tags("resultat", "refuse", "raison", "FENETRE_DEPASSEE").timer().count()).isEqualTo(1);
+    }
+
 }

@@ -79,6 +79,8 @@ class ClickRepositoryIT {
 
     private void click(Long participation, String ipHash, boolean billable, int minutesAgo) {
         clickRepository.save(new Click(participation, ipHash, billable, NOW.minusMinutes(minutesAgo)));
+        // metrics.clic(billable);
+
     }
 
     private boolean billableSince10Minutes(Long participation, String ipHash) {

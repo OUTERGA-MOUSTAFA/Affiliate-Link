@@ -168,6 +168,8 @@ class StatsRepositoryIT {
 
     private UUID click(long participationId, String ipHashChar, boolean billable, LocalDateTime at) {
         return clickRepository.save(new Click(participationId, ipHashChar.repeat(64), billable, at)).getId();
+        // metrics.clic(billable);
+
     }
 
     private Commission commission(long participationId, UUID clickId, String orderId) {

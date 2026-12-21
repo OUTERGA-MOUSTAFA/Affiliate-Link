@@ -16,6 +16,9 @@ import org.junit.jupiter.api.Test;
 
 import com.affiliateLink.MutableClock;
 import com.affiliateLink.affiliate.internal.config.PostbackProperties;
+import com.affiliateLink.affiliate.internal.metrics.AffiliateMetrics;
+
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 
 /** Scénario 7.1 : limite de 5 déclarations par minute. */
 class PostbackRateLimiterTest {
@@ -23,24 +26,25 @@ class PostbackRateLimiterTest {
     private static final long SALMA = 3L;
     private static final long KARIM = 4L;
 
-       private MutableClock clock;
+    private MutableClock clock;
     private PostbackRateLimiter limiter;
 
     @BeforeEach
     void setUp() {
         clock = new MutableClock(Instant.parse("2026-12-13T10:00:00Z"));
-        limiter = new PostbackRateLimiter(new PostbackProperties(5), clock);
+        limiter = new PostbackRateLimiter(new PostbackProperties(5), clock,
+                new AffiliateMetrics(new SimpleMeterRegistry()));
     }
 
     @Test
-    void fiveDeclarationsInAMinuteAreAllowed() {                       // 7.1.1
+    void fiveDeclarationsInAMinuteAreAllowed() { // 7.1.1
         for (int i = 0; i < 5; i++) {
             assertThat(limiter.tryAcquire(SALMA).allowed()).isTrue();
         }
     }
 
     @Test
-    void theSixthIsRejectedWithTheTimeLeftInTheWindow() {              // 7.1.2
+    void theSixthIsRejectedWithTheTimeLeftInTheWindow() { // 7.1.2
         sendFive(SALMA);
         clock.advance(Duration.ofSeconds(12));
 
@@ -51,7 +55,7 @@ class PostbackRateLimiterTest {
     }
 
     @Test
-    void karimIsNotBlockedBySalma() {                                  // 7.1.3
+    void karimIsNotBlockedBySalma() { // 7.1.3
         sendFive(SALMA);
         assertThat(limiter.tryAcquire(SALMA).allowed()).isFalse();
 
@@ -59,7 +63,7 @@ class PostbackRateLimiterTest {
     }
 
     @Test
-    void aMinuteLaterTheLimitIsAvailableAgain() {                      // 7.1.4
+    void aMinuteLaterTheLimitIsAvailableAgain() { // 7.1.4
         sendFive(SALMA);
         assertThat(limiter.tryAcquire(SALMA).allowed()).isFalse();
 
@@ -76,14 +80,14 @@ class PostbackRateLimiterTest {
         RateLimitDecision decision = limiter.tryAcquire(SALMA);
 
         assertThat(decision.allowed()).isFalse();
-        assertThat(decision.retryAfterSeconds()).isEqualTo(1);        // jamais 0
+        assertThat(decision.retryAfterSeconds()).isEqualTo(1); // jamais 0
     }
 
     @Test
     void rejectedDeclarationsDoNotExtendTheWindow() {
         sendFive(SALMA);
         for (int i = 0; i < 50; i++) {
-            limiter.tryAcquire(SALMA);                                 // refus en rafale
+            limiter.tryAcquire(SALMA); // refus en rafale
         }
         clock.advance(Duration.ofMinutes(1));
 
@@ -110,7 +114,7 @@ class PostbackRateLimiterTest {
                     allowed++;
                 }
             }
-            assertThat(allowed).isEqualTo(5);                          // jamais 6 : compute est atomique
+            assertThat(allowed).isEqualTo(5); // jamais 6 : compute est atomique
         } finally {
             pool.shutdownNow();
         }

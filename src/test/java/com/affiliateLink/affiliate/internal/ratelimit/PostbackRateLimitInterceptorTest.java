@@ -16,9 +16,12 @@ import org.springframework.security.core.context.SecurityContextHolder;
 
 import com.affiliateLink.MutableClock;
 import com.affiliateLink.affiliate.internal.config.PostbackProperties;
+import com.affiliateLink.affiliate.internal.metrics.AffiliateMetrics;
 import com.affiliateLink.common.RateLimitExceededException;
 import com.affiliateLink.profile.CurrentProfile;
 import com.affiliateLink.profile.Role;
+
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 
 class PostbackRateLimitInterceptorTest {
 
@@ -28,7 +31,8 @@ class PostbackRateLimitInterceptorTest {
     @BeforeEach
     void setUp() {
         clock = new MutableClock(Instant.parse("2026-12-13T10:00:00Z"));
-        interceptor = new PostbackRateLimitInterceptor(new PostbackRateLimiter(new PostbackProperties(5), clock));
+        interceptor = new PostbackRateLimitInterceptor(new PostbackRateLimiter(new PostbackProperties(5), clock,
+                new AffiliateMetrics(new SimpleMeterRegistry())));
     }
 
     @AfterEach

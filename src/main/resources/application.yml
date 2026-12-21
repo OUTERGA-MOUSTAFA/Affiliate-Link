@@ -58,8 +58,7 @@ management:
   endpoints:
     web:
       exposure:
-        include: health, info            # rien d'autre n'est exposé en HTTP
-  endpoint:
+        include: health, info, metrics     # /actuator/** reste réservé à l'ADMIN / rien d'autre n'est exposé en HTTP
     health:
       probes:
         enabled: true                    # /health/liveness et /health/readiness
