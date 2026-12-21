@@ -15,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.affiliateLink.affiliate.internal.entity.CampaignBudget;
 import com.affiliateLink.affiliate.internal.entity.Commission;
+import com.affiliateLink.affiliate.internal.metrics.AffiliateMetrics;
 import com.affiliateLink.affiliate.internal.repository.CampaignBudgetRepository;
 import com.affiliateLink.affiliate.internal.repository.CommissionRepository;
 import com.affiliateLink.common.BudgetEpuise;
@@ -39,10 +40,12 @@ public class CommissionRecorder {
     private final CommissionRepository commissionRepository;
     private final Clock clock;
     private final ApplicationEventPublisher eventPublisher;
+    private final AffiliateMetrics metrics;
 
     public CommissionRecorder(CommissionCalculator calculator, CampaignBudgetInitializer budgetInitializer,
             CampaignBudgetRepository campaignBudgetRepository, CommissionRepository commissionRepository,
-            Clock clock, ApplicationEventPublisher eventPublisher) {
+            Clock clock, ApplicationEventPublisher eventPublisher, AffiliateMetrics metrics) {
+        this.metrics = metrics;
         this.calculator = calculator;
         this.budgetInitializer = budgetInitializer;
         this.campaignBudgetRepository = campaignBudgetRepository;
@@ -144,6 +147,9 @@ public class CommissionRecorder {
                     .log();
             eventPublisher.publishEvent(new BudgetEpuise(campaign.id()));
         }
+
+        
+        metrics.commission(campaign.payoutModel());
         return Optional.of(commission);
     }
 }

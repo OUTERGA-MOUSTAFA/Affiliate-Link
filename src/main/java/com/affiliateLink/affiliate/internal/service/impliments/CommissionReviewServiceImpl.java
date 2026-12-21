@@ -8,6 +8,8 @@ import org.springframework.transaction.annotation.Transactional;
 import com.affiliateLink.affiliate.internal.entity.CampaignBudget;
 import com.affiliateLink.affiliate.internal.entity.Commission;
 import com.affiliateLink.affiliate.internal.entity.Participation;
+import com.affiliateLink.affiliate.internal.metrics.AffiliateMetrics;
+import com.affiliateLink.affiliate.internal.metrics.AffiliateMetrics.Decision;
 import com.affiliateLink.affiliate.internal.repository.CampaignBudgetRepository;
 import com.affiliateLink.affiliate.internal.repository.CommissionRepository;
 import com.affiliateLink.affiliate.internal.repository.ParticipationRepository;
@@ -23,9 +25,10 @@ public class CommissionReviewServiceImpl implements CommissionReviewService {
     private final CommissionRepository commissionRepository;
     private final ParticipationRepository participationRepository;
     private final CampaignBudgetRepository campaignBudgetRepository;
-
+    private  final AffiliateMetrics metrics;
     public CommissionReviewServiceImpl(CommissionRepository commissionRepository,
-            ParticipationRepository participationRepository, CampaignBudgetRepository campaignBudgetRepository) {
+            ParticipationRepository participationRepository, CampaignBudgetRepository campaignBudgetRepository, AffiliateMetrics metrics) {
+        this.metrics = metrics;
         this.commissionRepository = commissionRepository;
         this.participationRepository = participationRepository;
         this.campaignBudgetRepository = campaignBudgetRepository;
@@ -43,6 +46,7 @@ public class CommissionReviewServiceImpl implements CommissionReviewService {
                 .addKeyValue("decision", "validee")
                 .addKeyValue("commissionId", commissionId)
                 .log();
+        metrics.decision(Decision.VALIDEE);
         return commission;
     }
 
@@ -75,6 +79,7 @@ public class CommissionReviewServiceImpl implements CommissionReviewService {
                 .addKeyValue("montant", commission.getAmount())
                 .addKeyValue("budgetRestant", budget.remaining())
                 .log();
+        metrics.decision(Decision.REFUSEE); 
         return commission;
     }
 

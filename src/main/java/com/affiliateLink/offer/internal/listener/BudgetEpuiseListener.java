@@ -29,6 +29,7 @@ class BudgetEpuiseListener {
     private final CampaignRepository campaignRepository;
     private final CampaignLifecycle campaignLifecycle;
 
+    
     BudgetEpuiseListener(CampaignRepository campaignRepository, CampaignLifecycle campaignLifecycle) {
         this.campaignRepository = campaignRepository;
         this.campaignLifecycle = campaignLifecycle;
@@ -39,6 +40,7 @@ class BudgetEpuiseListener {
         campaignRepository.findById(event.campaignId()).ifPresentOrElse(
                 campaign -> {
                     if (campaign.getStatus() == CampaignStatus.ACTIVE) {
+                        // f metrix offerMetrics.pause(motif)
                         campaignLifecycle.pause(campaign, Motif.BUDGET_EPUISE); // statut + CampagneMiseEnPause //
                                                                                 // UPDATE au COMMIT (transaction
                                                                                 // REQUIRES_NEW du listener)

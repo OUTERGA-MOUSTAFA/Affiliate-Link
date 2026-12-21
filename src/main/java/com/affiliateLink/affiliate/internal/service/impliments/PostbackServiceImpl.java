@@ -18,6 +18,9 @@ import com.affiliateLink.affiliate.internal.dto.PostbackRequest;
 import com.affiliateLink.affiliate.internal.entity.Click;
 import com.affiliateLink.affiliate.internal.entity.Conversion;
 import com.affiliateLink.affiliate.internal.entity.Participation;
+import com.affiliateLink.affiliate.internal.metrics.AffiliateMetrics;
+import com.affiliateLink.affiliate.internal.metrics.AffiliateMetrics.Raison;
+import com.affiliateLink.affiliate.internal.metrics.AffiliateMetrics.Resultat;
 import com.affiliateLink.affiliate.internal.repository.ClickRepository;
 import com.affiliateLink.affiliate.internal.repository.ConversionRepository;
 import com.affiliateLink.affiliate.internal.repository.ParticipationRepository;
@@ -28,6 +31,8 @@ import com.affiliateLink.common.ConflictException;
 import com.affiliateLink.common.ResourceNotFoundException;
 import com.affiliateLink.offer.CampaignInfo;
 import com.affiliateLink.offer.OfferApi;
+
+import io.micrometer.core.instrument.Timer;
 
 @Service
 @Transactional
@@ -43,10 +48,13 @@ public class PostbackServiceImpl implements PostbackService {
     private final CommissionRecorder commissionRecorder;
     private final Clock clock;
     private final Duration attributionWindow;
-
+    private final AffiliateMetrics metrics;
+    
     public PostbackServiceImpl(ConversionRepository conversionRepository, ClickRepository clickRepository,
             ParticipationRepository participationRepository, OfferApi offerApi,
-            CommissionRecorder commissionRecorder, Clock clock, AffiliateProperties properties) {
+            CommissionRecorder commissionRecorder, Clock clock, AffiliateProperties properties,
+            AffiliateMetrics metrics) {
+        this.metrics = metrics;
         Duration attributionWindow = properties.attributionWindow();
         if (attributionWindow == null || attributionWindow.isZero() || attributionWindow.isNegative()) {
             throw new IllegalStateException("affiliate.attribution-window doit être une durée positive");
@@ -62,13 +70,18 @@ public class PostbackServiceImpl implements PostbackService {
 
     @Override
     public PostbackResult declare(Long advertiserId, PostbackRequest request) {
+        Timer.Sample sample = metrics.debutPostback();
         // 1. Idempotence EN PREMIER : une déclaration renvoyée répond 200,
         // même si le clic a depuis dépassé 30 jours ou si la campagne est en pause
         Optional<Conversion> existing = conversionRepository.findByAdvertiserIdAndOrderId(advertiserId,
                 request.orderId());
+
+        
+
         if (existing.isPresent()) {
-            // log.info("Postback déjà reçu : conversion {} (advertiser {})", existing.get().getId(), advertiserId);
-            log.atInfo()                                   // un doublon est normal (idempotence) : INFO, pas WARN
+            // log.info("Postback déjà reçu : conversion {} (advertiser {})",
+            // existing.get().getId(), advertiserId);
+            log.atInfo() // un doublon est normal (idempotence) : INFO, pas WARN
                     .setMessage("Postback déjà reçu : conversion {} (advertiser {})")
                     .addArgument(existing.get().getId())
                     .addArgument(advertiserId)
@@ -77,44 +90,38 @@ public class PostbackServiceImpl implements PostbackService {
                     .addKeyValue("conversionId", existing.get().getId())
                     .addKeyValue("advertiserId", advertiserId)
                     .log();
+            metrics.postback(sample, Resultat.DOUBLON, Raison.AUCUNE);
             return PostbackResult.alreadyDeclared(existing.get());
         }
 
         // 2. Le clic et sa campagne : chaque refus arrête tout, rien n'est créé
         LocalDateTime now = LocalDateTime.now(clock);
         // Click click = clickRepository.findById(request.clickId())
-        //         .orElseThrow(() -> new ResourceNotFoundException("Clic introuvable"));
+        // .orElseThrow(() -> new ResourceNotFoundException("Clic introuvable"));
         Click click = clickRepository.findById(request.clickId())
-                .orElseThrow(() -> {
-                    refused("CLIC_INCONNU", advertiserId);
-                    return new ResourceNotFoundException("Clic introuvable");
-                });
-        CampaignInfo campaign = campaignOf(click);
+                .orElseThrow(() -> refuse(sample, Raison.CLIC_INCONNU, advertiserId,
+                        new ResourceNotFoundException("Clic introuvable")));
+        CampaignInfo campaign = campaignOf(click) // renvoie maintenant un Optional
+                .orElseThrow(() -> refuse(sample, Raison.CLIC_INCONNU, advertiserId,
+                        new ResourceNotFoundException("Clic introuvable")));
 
-        // 403 avant tout 409 : une marque n'apprend rien sur le clic d'une autre (ni
-        // son âge, ni le modèle)
         if (!advertiserId.equals(campaign.advertiserId())) {
-            // log.warn("Postback refusé : clic d'une autre marque (advertiser {})", advertiserId);
-            log.atWarn()
-                    .setMessage("Postback refusé : clic d'une autre marque (advertiser {})")
-                    .addArgument(advertiserId)
-                    .addKeyValue("event", "postback.refuse")
-                    .addKeyValue("resultat", "refuse")
-                    .addKeyValue("raison", "AUTRE_MARQUE")
-                    .addKeyValue("advertiserId", advertiserId)
-                    .log();
-            throw new AccessDeniedException("Clic d'une campagne d'un autre advertiser");
+            throw refuse(sample, Raison.AUTRE_MARQUE, advertiserId,
+                    new AccessDeniedException("Clic d'une campagne d'un autre advertiser"));
         }
         if (click.getCreatedAt().isBefore(now.minus(attributionWindow))) {
-            refused("FENETRE_DEPASSEE", advertiserId);
-            throw new ConflictException("La fenêtre d'attribution est dépassée");
-        }
-        if (!request.type().isPaidBy(campaign.payoutModel())) {
-            refused("TYPE_INCOMPATIBLE", advertiserId);
-            throw new ConflictException("Le type " + request.type()
-                    + " ne correspond pas au modèle " + campaign.payoutModel() + " de la campagne");
+            throw refuse(sample, Raison.FENETRE_DEPASSEE, advertiserId,
+                    new ConflictException("La fenêtre d'attribution est dépassée"));
         }
 
+        if (!request.type().isPaidBy(campaign.payoutModel())) {
+            throw refuse(sample, Raison.TYPE_INCOMPATIBLE, advertiserId,
+                    new ConflictException("Le type " + request.type()
+                            + " ne correspond pas au modèle " + campaign.payoutModel() + " de la campagne"));
+        }
+
+        // 3. La conversion
+        // course sur UNIQUE_ORDER : c'est un doublon (deux envois simultanés)
         // 3. La conversion
         Conversion conversion;
         try {
@@ -122,7 +129,9 @@ public class PostbackServiceImpl implements PostbackService {
                     request.orderId(), request.type(), now));
         } catch (DataIntegrityViolationException ex) {
             if (isConstraint(ex, UNIQUE_ORDER)) {
-                // deux envois simultanés ont passé l'étape 1 : la contrainte UNIQUE tranche
+                // deux envois simultanés ont passé l'étape 1 : la contrainte UNIQUE tranche →
+                // doublon
+                metrics.postback(sample, Resultat.DOUBLON, Raison.AUCUNE);
                 throw new ConflictException("Déclaration déjà en cours d'enregistrement : renvoyez-la");
             }
             throw ex;
@@ -130,9 +139,12 @@ public class PostbackServiceImpl implements PostbackService {
 
         // 4. La commission, dans la même transaction : budget épuisé → 409 et la
         // conversion est annulée
-        commissionRecorder.create(campaign, click.getParticipationId(), click.getId(), conversion.getId());
+        try {
+            commissionRecorder.create(campaign, click.getParticipationId(), click.getId(), conversion.getId());
+        } catch (ConflictException budgetEpuise) { // create ne lève ConflictException que pour le budget
+            throw refuse(sample, Raison.BUDGET_EPUISE, advertiserId, budgetEpuise);
+        }
 
-        // log.info("Conversion {} créée (advertiser {}, type {})", conversion.getId(), advertiserId, request.type());
         log.atInfo()
                 .setMessage("Conversion {} créée (advertiser {}, type {})")
                 .addArgument(conversion.getId())
@@ -144,11 +156,13 @@ public class PostbackServiceImpl implements PostbackService {
                 .addKeyValue("advertiserId", advertiserId)
                 .addKeyValue("type", request.type())
                 .log();
+        metrics.postback(sample, Resultat.ACCEPTE, Raison.AUCUNE);
         return PostbackResult.created(conversion);
     }
 
-    /** Refus d'un postback : la raison (valeurs fixes, comme le tag de la métrique) et l'advertiser, rien d'autre. */
-    private static void refused(String raison, Long advertiserId) {
+    /** Refus d'un postback : log + métrique, puis renvoie l'exception à lever. */
+    private RuntimeException refuse(Timer.Sample sample, Raison raison, Long advertiserId, RuntimeException ex) {
+       
         log.atWarn()
                 .setMessage("Postback refusé : {}")
                 .addArgument(raison)
@@ -157,6 +171,8 @@ public class PostbackServiceImpl implements PostbackService {
                 .addKeyValue("raison", raison)
                 .addKeyValue("advertiserId", advertiserId)
                 .log();
+        metrics.postback(sample, Resultat.REFUSE, raison);
+        return ex;
     }
 
     private static boolean isConstraint(DataIntegrityViolationException ex, String name) {
@@ -164,10 +180,8 @@ public class PostbackServiceImpl implements PostbackService {
     }
 
     /** Clic → participation → campagne (via l'API publique d'offer). */
-    private CampaignInfo campaignOf(Click click) {
-        Participation participation = participationRepository.findById(click.getParticipationId())
-                .orElseThrow(() -> new ResourceNotFoundException("Clic introuvable"));
-        return offerApi.getCampaign(participation.getCampaignId())
-                .orElseThrow(() -> new ResourceNotFoundException("Clic introuvable"));
+    private Optional<CampaignInfo> campaignOf(Click click) {
+        return participationRepository.findById(click.getParticipationId())
+                .flatMap(participation -> offerApi.getCampaign(participation.getCampaignId()));
     }
 }

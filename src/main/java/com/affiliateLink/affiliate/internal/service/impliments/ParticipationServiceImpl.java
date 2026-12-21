@@ -6,7 +6,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.affiliateLink.affiliate.internal.entity.Participation;
+import com.affiliateLink.affiliate.internal.entity.Participation; 
 import com.affiliateLink.affiliate.internal.repository.ParticipationRepository;
 import com.affiliateLink.affiliate.internal.service.ParticipationService;
 import com.affiliateLink.affiliate.internal.service.support.AffiliateCodeGenerator;
@@ -27,9 +27,8 @@ public class ParticipationServiceImpl implements ParticipationService {
     private final ProfileApi profileApi;
     private final OfferApi offerApi;
     private final AffiliateCodeGenerator codeGenerator;
-
     public ParticipationServiceImpl(ParticipationRepository participationRepository, ProfileApi profileApi,
-            OfferApi offerApi, AffiliateCodeGenerator codeGenerator) {
+            OfferApi offerApi, AffiliateCodeGenerator codeGenerator) { 
         this.participationRepository = participationRepository;
         this.profileApi = profileApi;
         this.offerApi = offerApi;

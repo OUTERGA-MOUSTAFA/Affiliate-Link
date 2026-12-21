@@ -26,9 +26,12 @@ import com.affiliateLink.offer.CampagneMiseEnPause;
 import com.affiliateLink.offer.internal.entity.Campaign;
 import com.affiliateLink.offer.internal.entity.CampaignStatus;
 import com.affiliateLink.offer.internal.entity.PayoutModel;
+import com.affiliateLink.offer.internal.metrics.OfferMetrics;
 import com.affiliateLink.offer.internal.repository.CampaignRepository;
 import com.affiliateLink.offer.internal.service.CampaignLifecycle;
 import com.affiliateLink.profile.ProfileSuspended;
+
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 
 @ExtendWith(MockitoExtension.class)
 class ProfileSuspendedListenerTest {
@@ -41,7 +44,7 @@ class ProfileSuspendedListenerTest {
 
     @BeforeEach
     void setUp() {
-        listener = new ProfileSuspendedListener(campaignRepository, new CampaignLifecycle(events));
+        listener = new ProfileSuspendedListener(campaignRepository, new CampaignLifecycle(events, new OfferMetrics(new SimpleMeterRegistry())));
     }
 
     private Campaign activeCampaign(long id) {

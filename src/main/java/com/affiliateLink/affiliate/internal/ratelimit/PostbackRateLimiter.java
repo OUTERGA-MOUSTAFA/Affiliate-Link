@@ -11,6 +11,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 import com.affiliateLink.affiliate.internal.config.PostbackProperties;
+import com.affiliateLink.affiliate.internal.metrics.AffiliateMetrics;
 
 /**
  * Limite des déclarations par advertiser (US7) : fenêtre fixe d'une minute, ouverte par la première
@@ -26,8 +27,10 @@ public class PostbackRateLimiter {
     private final ConcurrentHashMap<Long, Window> windows = new ConcurrentHashMap<>();
     private final int limit;
     private final Clock clock;
+    private final AffiliateMetrics metrics;
 
-    public PostbackRateLimiter(PostbackProperties properties, Clock clock) {
+    public PostbackRateLimiter(PostbackProperties properties, Clock clock, AffiliateMetrics metrics) {
+        this.metrics = metrics;
         this.limit = properties.rateLimitPerMinute();
         this.clock = clock;
     }
@@ -44,9 +47,9 @@ public class PostbackRateLimiter {
         if (window.count() <= limit) {
             return RateLimitDecision.allow();
         }
-        if (window.count() == limit + 1) {   // un seul log par fenêtre, pas un par refus
+        if (window.count() == limit + 1) {   // un seul log par fenêtre
             // log.warn("Limite de postbacks atteinte pour l'advertiser {} ({} par minute)", advertiserId, limit);
-            log.atWarn()
+            log.atWarn()// décommente le log
                     .setMessage("Limite de postbacks atteinte pour l'advertiser {} ({} par minute)")
                     .addArgument(advertiserId)
                     .addArgument(limit)
@@ -54,7 +57,11 @@ public class PostbackRateLimiter {
                     .addKeyValue("advertiserId", advertiserId)
                     .addKeyValue("limiteParMinute", limit)
                     .log();
+
+           
+
         }
+        metrics.postbackLimite(); // chaque refus 429 compte
         return RateLimitDecision.reject(Duration.between(now, window.end()));
     }
 
