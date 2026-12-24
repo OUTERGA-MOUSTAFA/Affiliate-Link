@@ -76,6 +76,10 @@ management:
   opentelemetry:
     resource-attributes:
       deployment.environment: ${spring.profiles.active:aucun}   # service.name vient de spring.application.name
+  otlp:
+    metrics:
+      export:
+        base-time-unit: seconds
 info:
   app:
     name: ${spring.application.name}
