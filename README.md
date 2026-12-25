@@ -43,7 +43,7 @@ L'application est préparée pour la **production** : configuration externalisé
 - [Modèle de données](#modèle-de-données)
 - [Démarrage rapide](#démarrage-rapide)
 - [Configuration](#configuration)
-- [Profils](#profils)
+- [Profils Spring](#profils-spring)
 - [Logs](#logs)
 - [Actuator](#actuator)
 - [Métriques métier](#métriques-métier)
@@ -361,7 +361,7 @@ SELECT event_type, completion_date FROM event_publication;
 
 | Variable | Propriété | Valeur par défaut | Obligatoire en prod | Format et contrôle |
 |---|---|---|---|---|
-| `SPRING_PROFILES_ACTIVE` | profil actif | — | Oui (`prod`) | `dev`, `prod` (voir [Profils](#profils)) |
+| `SPRING_PROFILES_ACTIVE` | profil actif | — | Oui (`prod`) | `dev`, `prod` (voir [Profils Spring](#profils-spring)) |
 | `DB_URL` | `spring.datasource.url` | dev : `jdbc:postgresql://127.0.0.1:5433/affiliatelink` | Oui | URL JDBC |
 | `DB_USERNAME` | `spring.datasource.username` | dev : `postgres` | Oui | |
 | `DB_PASSWORD` | `spring.datasource.password` | — | Oui | secret ; lu aussi par `docker-compose.yml` |
@@ -461,7 +461,7 @@ volumes:
   sonarqube_logs:
 ```
 
-## Profils
+## Profils Spring
 
 Le même artefact (`app.war`) tourne partout ; seul le profil change, avec la variable `SPRING_PROFILES_ACTIVE`. Spring lit `application.yml`, puis `application-<profil>.yml` par-dessus, puis les variables d'environnement, qui l'emportent.
 
