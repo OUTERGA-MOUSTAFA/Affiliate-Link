@@ -1,0 +1,6 @@
+# Extrait du Caddyfile partagé du serveur de formation (/etc/caddy/Caddyfile, géré par root).
+# TLS automatique ; en-têtes X-Forwarded-* ajoutés par reverse_proxy.
+# L'API écoute seulement sur 127.0.0.1:8103 : Caddy est la seule entrée depuis Internet.
+moustafa.173-212-238-44.sslip.io {
+    reverse_proxy 127.0.0.1:8103
+}

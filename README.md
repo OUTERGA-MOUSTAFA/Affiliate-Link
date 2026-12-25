@@ -1,6 +1,6 @@
 <p align="center">
   <img src="https://img.shields.io/badge/Java-17-orange?logo=openjdk" alt="Java 17">
-  <img src="https://img.shields.io/badge/Spring%20Boot-4.1.1-brightgreen?logo=spring" alt="Spring Boot 4.1.1">
+  <img src="https://img.shields.io/badge/Spring%20Boot-4.1.2-brightgreen?logo=spring" alt="Spring Boot 4.1.2">
   <img src="https://img.shields.io/badge/Spring%20Modulith-2.1.1-6DB33F?logo=spring" alt="Spring Modulith 2.1.1">
   <img src="https://img.shields.io/badge/PostgreSQL-18-blue?logo=postgresql" alt="PostgreSQL 18">
   <img src="https://img.shields.io/badge/Flyway-12-red?logo=flyway" alt="Flyway">
@@ -31,6 +31,8 @@ Le projet est protégé par **239 tests automatisés** (unitaires, repository, c
 
 L'API est sécurisée par **Spring Security** et des **tokens JWT** : authentification sans session, droits par rôle et par propriété, erreurs au format ProblemDetail. Voir [Sécurité](#sécurité).
 
+L'application est préparée pour la **production** : configuration externalisée et validée au démarrage, profils `dev` / `test` / `prod`, logs JSON sans donnée personnelle, Actuator, six métriques métier et observabilité OpenTelemetry (métriques, traces et logs reliés dans Grafana). Voir [Configuration](#configuration), [Observabilité](#observabilité-opentelemetry) et [Déploiement](#déploiement).
+
 ## Sommaire
 
 - [Fonctionnalités](#fonctionnalités)
@@ -41,8 +43,14 @@ L'API est sécurisée par **Spring Security** et des **tokens JWT** : authentifi
 - [Modèle de données](#modèle-de-données)
 - [Démarrage rapide](#démarrage-rapide)
 - [Configuration](#configuration)
+- [Profils](#profils)
+- [Logs](#logs)
+- [Actuator](#actuator)
+- [Métriques métier](#métriques-métier)
+- [Observabilité (OpenTelemetry)](#observabilité-opentelemetry)
+- [Déploiement](#déploiement)
 - [API](#api)
-- [Transactions et logging](#transactions-et-logging)
+- [Transactions](#transactions)
 - [Dépannage](#dépannage)
 - [Tests](#tests)
 - [Qualité du code](#qualité-du-code)
@@ -139,20 +147,26 @@ Toute autre transition lève une `InvalidStatusTransitionException` (HTTP 409).
 | Composant | Technologie |
 |---|---|
 | Langage | Java 17 |
-| Framework | Spring Boot 4.1.1 (Spring Framework 7) |
+| Framework | Spring Boot 4.1.2 (Spring Framework 7) |
 | Architecture modulaire | Spring Modulith 2.1.1 (`core`, `jpa`, `test`) |
 | Persistance | Spring Data JPA / Hibernate ORM 7 |
 | Base de données | PostgreSQL 18 |
 | Migrations | Flyway (`spring-boot-starter-flyway` + `flyway-database-postgresql`) |
 | Mapping entité ↔ DTO | MapStruct 1.6.3 |
 | Validation | Bean Validation (Jakarta) |
-| Logging | SLF4J / Logback (console + fichier avec rotation) |
-| Environnement local | Docker Compose (démarré automatiquement par Spring Boot) |
+| Logging | SLF4J / Logback : texte en `dev`, JSON ECS en `prod` (console + fichier avec rotation), champs structurés (`addKeyValue`) |
+| Environnement local | Docker Compose : PostgreSQL et `grafana/otel-lgtm` (démarrés automatiquement en profil `dev`) |
 | Build | Maven (wrapper inclus) |
 | Tests | JUnit Jupiter, Mockito, AssertJ, Spring Boot Test, Spring Modulith Test |
 | Tests d'intégration | Testcontainers 2.0.5 (PostgreSQL 18 dans Docker), Awaitility |
 | Couverture | JaCoCo 0.8.13 (seuil : 60 % des lignes) |
 | Qualité | SonarQube Community Build (Docker, en local) |
+| Supervision | Spring Boot Actuator (health, liveness, readiness, info, metrics) |
+| Métriques | Micrometer, export OTLP |
+| Traces et logs | `spring-boot-starter-opentelemetry`, appender Logback OpenTelemetry `2.28.0-alpha` |
+| Visualisation | `grafana/otel-lgtm` 0.44.0 (Grafana, Prometheus, Loki, Tempo) |
+| Intégration continue | GitHub Actions (`.github/workflows/ci.yml`), `Jenkinsfile` |
+| Déploiement | Service systemd utilisateur, reverse proxy Caddy (TLS automatique) |
 
 ## Architecture
 
@@ -306,15 +320,25 @@ Les tables sont créées et versionnées via Flyway (`src/main/resources/db/migr
 
 ### Lancer l'application
 
-Définissez d'abord les variables d'environnement (`JWT_SECRET`, `DB_PASSWORD`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`) : voir [Lancer le projet avec la sécurité](#lancer-le-projet-avec-la-sécurité). Sans `JWT_SECRET`, l'application ne démarre pas.
+**1. Préparer les secrets locaux.** En profil `dev`, Spring lit le fichier `.env` à la racine du projet (`spring.config.import` dans `application-dev.yml`). Ce fichier est ignoré par Git.
+
+```powershell
+Copy-Item .env.example .env      # puis remplir les valeurs (voir Configuration)
+```
+
+**2. Démarrer.**
 
 ```bash
 ./mvnw spring-boot:run
 ```
 
-Spring Boot détecte automatiquement `docker-compose.yml` et démarre PostgreSQL avant de lancer l'application (le conteneur reste démarré après l'arrêt de l'application : `lifecycle-management: start-only`). Flyway applique les migrations au démarrage (`V1` à `V12`).
+Le plugin Maven active le profil `dev`. Spring Boot démarre alors les services de `docker-compose.yml` avant l'application : **PostgreSQL** et **`grafana/otel-lgtm`** (les conteneurs restent démarrés après l'arrêt : `lifecycle-management: start-only`). Flyway applique les migrations au démarrage (`V1` à `V17`).
 
-L'API est accessible sur `http://localhost:8080`.
+| Adresse | Contenu |
+|---|---|
+| `http://localhost:8080/api` | L'API |
+| `http://localhost:8080/actuator/health` | État de l'application |
+| `http://localhost:3000` | Grafana : métriques, logs et traces (local uniquement) |
 
 ### Vérifier la base de données
 
@@ -329,7 +353,62 @@ SELECT event_type, completion_date FROM event_publication;
 
 ## Configuration
 
+**Principe.** Une valeur qui change d'un environnement à l'autre, ou une règle métier qu'on peut vouloir ajuster, est lue dans la configuration, jamais écrite dans le code. Chaque propriété peut être remplacée par une variable d'environnement, sans recompiler : `affiliate.attribution-window` devient `AFFILIATE_ATTRIBUTION_WINDOW` (majuscules, `.` et `-` remplacés par `_`).
+
+### Variables d'environnement
+
+`.env.example` donne la liste à copier. Aucune valeur secrète n'est versionnée.
+
+| Variable | Propriété | Valeur par défaut | Obligatoire en prod | Format et contrôle |
+|---|---|---|---|---|
+| `SPRING_PROFILES_ACTIVE` | profil actif | — | Oui (`prod`) | `dev`, `prod` (voir [Profils](#profils)) |
+| `DB_URL` | `spring.datasource.url` | dev : `jdbc:postgresql://127.0.0.1:5433/affiliatelink` | Oui | URL JDBC |
+| `DB_USERNAME` | `spring.datasource.username` | dev : `postgres` | Oui | |
+| `DB_PASSWORD` | `spring.datasource.password` | — | Oui | secret ; lu aussi par `docker-compose.yml` |
+| `JWT_SECRET` | `jwt.secret` | — | Oui | secret, Base64, au moins 32 octets (256 bits) |
+| `JWT_ACCESS_EXPIRATION` | `jwt.access-expiration` | `15m` | Non | durée |
+| `JWT_REFRESH_EXPIRATION` | `jwt.refresh-expiration` | `7d` | Non | durée |
+| `JWT_REFRESH_PURGE_CRON` | `jwt.refresh-purge-cron` | `0 0 3 * * *` | Non | expression cron |
+| `ADMIN_EMAIL` / `ADMIN_PASSWORD` | `admin.*` | vides : aucun admin créé | Pour gérer les profils | mot de passe de 10 caractères minimum |
+| `AFFILIATE_IP_SECRET` | `affiliate.ip-secret` | — | Oui | secret, Base64, au moins 32 octets (clé HMAC des IP) |
+| `AFFILIATE_BILLABLE_CLICK_WINDOW` | `affiliate.billable-click-window` | `10m` | Non | durée, au moins 1 minute |
+| `AFFILIATE_ATTRIBUTION_WINDOW` | `affiliate.attribution-window` | `30d` | Non | durée, au moins 1 jour |
+| `AFFILIATE_POSTBACK_RATE_LIMIT_PER_MINUTE` | `affiliate.postback.rate-limit-per-minute` | `5` | Non | entier de 1 à 100 000 |
+| `OTEL_TRACES_ENDPOINT` | `management.opentelemetry.tracing.export.otlp.endpoint` | — | Oui | ex. `http://localhost:4318/v1/traces` |
+| `OTEL_LOGS_ENDPOINT` | `management.opentelemetry.logging.export.otlp.endpoint` | — | Oui | ex. `http://localhost:4318/v1/logs` |
+| `OTEL_METRICS_ENDPOINT` | `management.otlp.metrics.export.url` | — | Oui | ex. `http://localhost:4318/v1/metrics` |
+
+Les durées s'écrivent `10m`, `30d` ou au format ISO `PT10M`.
+
+### Règles métier validées au démarrage
+
+Les règles du module affiliate sont regroupées dans deux records `@ConfigurationProperties` annotés `@Validated` : `AffiliateProperties` (`affiliate.*`) et `PostbackProperties` (`affiliate.postback.*`). Ils remplacent les `@Value` dispersés : une seule classe décrit la configuration du module, avec des types (`Duration`, `int`) et des contraintes.
+
+| Propriété | Contrainte |
+|---|---|
+| `affiliate.ip-secret` | non vide (et au moins 32 octets, contrôlé par `IpHasher`) |
+| `affiliate.billable-click-window` | présente, au moins 1 minute |
+| `affiliate.attribution-window` | présente, au moins 1 jour |
+| `affiliate.postback.rate-limit-per-minute` | entre 1 et 100 000 |
+
+Une valeur absente ou absurde **empêche l'application de démarrer**, avec un message qui nomme le champ : l'erreur apparaît au déploiement, pas au premier postback. Le secret n'apparaît jamais dans `toString()`.
+
+Changer une règle sans recompiler :
+
+```powershell
+$env:AFFILIATE_ATTRIBUTION_WINDOW = "45d"
+./mvnw spring-boot:run
+```
+
+```bash
+java -jar app.war --affiliate.attribution-window=45d
+```
+
+Avec `AFFILIATE_ATTRIBUTION_WINDOW=2h`, l'application refuse de démarrer (`attributionWindow` doit être d'au moins 1 jour).
+
 ### `docker-compose.yml`
+
+Démarré automatiquement en profil `dev`. Docker Compose lit `DB_PASSWORD` dans le même fichier `.env`.
 
 ```yaml
 services:
@@ -338,62 +417,23 @@ services:
     environment:
       POSTGRES_DB: affiliatelink
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: admin
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
     ports:
       - "5433:5432"
     volumes:
       - affiliatelink-data:/var/lib/postgresql
 
+  lgtm:
+    image: grafana/otel-lgtm:0.44.0     # version fixe, jamais latest
+    ports:
+      - "3000:3000"   # Grafana
+      - "4318:4318"   # OTLP HTTP
+
 volumes:
   affiliatelink-data:
 ```
 
-### `application.yml`
-
-```yaml
-spring:
-  docker:
-    compose:
-      enabled: true
-      lifecycle-management: start-only    # PostgreSQL reste démarré après l'arrêt de l'application
-  jpa:
-    hibernate:
-      ddl-auto: validate
-    properties:
-      hibernate:
-        default_batch_fetch_size: 20      # évite le problème N+1 sur les tags
-  flyway:
-    enabled: true
-    locations: classpath:db/migration
-  data:
-    web:
-      pageable:
-        default-page-size: 20
-        max-page-size: 100                # empêche ?size=100000
-  modulith:
-    events:
-      jdbc:
-        schema-initialization:
-          enabled: false                  # la table event_publication est créée par Flyway (V4)
-  datasource:
-    url: ${DB_URL:jdbc:postgresql://127.0.0.1:5433/affiliatelink}
-    username: ${DB_USERNAME:postgres}
-    password: ${DB_PASSWORD}              # pas de valeur par défaut : secret
-
-jwt:
-  secret: ${JWT_SECRET}                   # jamais de valeur ici : variable d'environnement
-  access-expiration: ${JWT_ACCESS_EXPIRATION:15m}
-  refresh-expiration: ${JWT_REFRESH_EXPIRATION:7d}
-  refresh-purge-cron: ${JWT_REFRESH_PURGE_CRON:0 0 3 * * *}
-
-admin:
-  email: ${ADMIN_EMAIL:}                  # vide : aucun admin initial créé
-  password: ${ADMIN_PASSWORD:}
-```
-
-Les variables `${…}` sont détaillées dans [Lancer le projet avec la sécurité](#lancer-le-projet-avec-la-sécurité).
-
-Pendant les tests, la base de `application.yml` n'est **jamais** utilisée : Testcontainers fournit un PostgreSQL 18 jetable, et Spring Boot ignore `docker-compose.yml` dans les tests.
+Pendant les tests, ni la base de `application.yml` ni `docker-compose.yml` ne sont utilisés : Testcontainers fournit un PostgreSQL 18 jetable.
 
 ### `docker-compose.sonar.yml`
 
@@ -421,12 +461,255 @@ volumes:
   sonarqube_logs:
 ```
 
-### Logging — `logback-spring.xml`
+## Profils
 
-- Sortie **console** et **fichier** `logs/affiliatelink.log`
-- Rotation par taille et par jour : 10 Mo par fichier, archives compressées (`.gz`) dans `logs/archived/`, 30 jours d'historique, 1 Go maximum
-- Niveau `DEBUG` pour `com.affiliateLink` hors profil `prod`, `INFO` ailleurs
-- Le dossier `logs/` est ignoré par Git
+Le même artefact (`app.war`) tourne partout ; seul le profil change, avec la variable `SPRING_PROFILES_ACTIVE`. Spring lit `application.yml`, puis `application-<profil>.yml` par-dessus, puis les variables d'environnement, qui l'emportent.
+
+| | `dev` | `test` | `prod` |
+|---|---|---|---|
+| Activation | `./mvnw spring-boot:run` (plugin Maven) | automatique pour tous les tests | `SPRING_PROFILES_ACTIVE=prod` |
+| Secrets | fichier `.env` | valeurs de test (`src/test/resources`) | variables d'environnement uniquement |
+| Base | Docker Compose (port 5433) | Testcontainers | `DB_URL` |
+| Logs | texte lisible, `DEBUG` pour l'application | texte | JSON (ECS), console et fichier |
+| Export OTLP | vers `grafana/otel-lgtm` (automatique) | désactivé | endpoints `OTEL_*` |
+| Traces échantillonnées | 100 % | — | 10 % |
+| Métriques envoyées | toutes les 10 s | — | toutes les minutes |
+| Actuator | port 8080 | port 8080 | port 8081 (interne) |
+
+- **`application.yml`** ne contient ni secret ni adresse de développement : les secrets s'écrivent `${VAR}` **sans valeur par défaut**. En `prod`, une variable oubliée arrête le démarrage au lieu de se rabattre en silence sur `localhost`.
+- **Profil `test`** : `src/test/resources/config/application.yml` contient seulement `spring.profiles.active: test`. Il n'est que dans le classpath des tests, donc le profil s'applique à Maven, à la CI et à l'IDE, sans `@ActiveProfiles` à répéter. Les valeurs sont dans `src/test/resources/application-test.yml`, hors du JAR.
+- **Pas de `spring.profiles.default`** : cette valeur serait embarquée dans l'artefact, et un serveur sans `SPRING_PROFILES_ACTIVE` tournerait en `dev` (avec `.env` et Docker Compose). Le profil `dev` est donné par le plugin Maven, qui ne touche que `spring-boot:run`.
+
+## Logs
+
+| Profil | Sortie |
+|---|---|
+| `dev`, `test` | texte lisible dans la console |
+| `prod` | JSON au format **ECS** dans la console et dans `logs/affiliatelink.log` (rotation : 10 Mo par fichier, 30 jours, 1 Go au total), et envoi vers Loki en OTLP |
+
+Le format JSON est activé par configuration (`logging.structured.format`), sans XML. Exemple de ligne en production :
+
+```json
+{"@timestamp":"2026-12-22T16:52:08.884Z","log":{"level":"INFO","logger":"com.affiliateLink.profile.internal.security.InitialAdminRunner"},"service":{"name":"affiliatelink","version":"0.0.1-SNAPSHOT","environment":"prod"},"message":"Admin initial déjà présent : rien à faire","event":"admin_initial.present","ecs":{"version":"8.11"}}
+```
+
+### Écrire un log
+
+Un logger par classe, et l'API fluente de SLF4J : un message lisible, plus des **champs** qui deviennent des clés JSON filtrables.
+
+```java
+log.atWarn()
+        .setMessage("Postback refusé : {}")
+        .addArgument(raison)
+        .addKeyValue("event", "postback.refuse")
+        .addKeyValue("resultat", "refuse")
+        .addKeyValue("raison", raison)
+        .addKeyValue("advertiserId", advertiserId)
+        .log();
+```
+
+- **`event`** est la clé stable pour chercher : `{service_name="affiliatelink"} | event = "postback.refuse"` dans Loki.
+- Le message garde ses valeurs (`{}`) pour rester lisible en `dev`, où la console texte n'affiche pas les champs.
+- `resultat` et `raison` prennent **les mêmes valeurs que les tags des métriques** : un log et une courbe parlent la même langue.
+
+| Niveau | Usage |
+|---|---|
+| `INFO` | Événement métier normal (connexion, clic, commission validée, campagne mise en pause) |
+| `WARN` | Refus ou situation suspecte (postback refusé, limite de débit, refresh token réutilisé) |
+| `ERROR` | Erreur inattendue (500), avec la stack trace |
+| `DEBUG` | Détail technique, en `dev` seulement |
+
+### Événements journalisés
+
+| Module | `event` |
+|---|---|
+| profile | `login.reussi`, `login.refuse`, `auth.refusee`, `session.renouvelee`, `logout`, `logout.partout`, `refresh_token.reutilise`, `profil.suspendu`, `profil.statut_change`, `advertiser.cree`, `publisher.cree`, `admin_initial.cree` |
+| offer | `offre.creee`, `offre.modifiee`, `campagne.creee`, `campagne.statut_change`, `campagne.pause` (`cause` : `budget_epuise`, `advertiser_suspendu`, `remplacement`), `notification.envoyee` |
+| affiliate | `participation.creee`, `clic.enregistre` (`DEBUG`), `clic.sans_commission`, `postback.accepte`, `postback.doublon`, `postback.refuse` (+ `raison`), `postback.limite`, `commission.reservee`, `commission.validee`, `commission.refusee`, `budget.epuise` |
+| common | `requete.conflit`, `erreur.inattendue` |
+
+### Données jamais journalisées (loi 09-08)
+
+Ni adresse IP (même hachée), ni email, ni mot de passe, ni token, ni `orderId`, ni code d'affiliation, ni `clickId`. Seuls des identifiants techniques sont écrits (`profileId`, `campaignId`, `conversionId`…). `NoPersonalDataInLogsIT` parcourt un scénario complet et vérifie qu'aucune de ces valeurs n'apparaît dans la sortie.
+
+## Actuator
+
+| Endpoint | Accès | Rôle |
+|---|---|---|
+| `/actuator/health` | public (statut seul) | `UP` / `DOWN` ; détails (base, disque) pour un ADMIN |
+| `/actuator/health/liveness` | public | Le processus est-il vivant ? Si `DOWN`, l'orchestrateur le redémarre |
+| `/actuator/health/readiness` | public | Peut-il recevoir du trafic ? Inclut la base ; si `OUT_OF_SERVICE`, le trafic est retenu |
+| `/actuator/info` | ADMIN | nom, description, version et date de build, contact, développeur |
+| `/actuator/metrics` | ADMIN | métriques, dont les métriques métier |
+
+Seuls `health`, `info` et `metrics` sont exposés en HTTP ; tout autre chemin sous `/actuator` répond `401` sans token et `404` pour un ADMIN.
+
+- **Liveness sans la base** : redémarrer l'application ne répare pas PostgreSQL ; inclure la base ferait boucler les redémarrages.
+- **Readiness avec la base** : sans base, l'application ne peut pas répondre, le trafic doit attendre.
+- **Version** : le goal `build-info` du `spring-boot-maven-plugin` écrit `META-INF/build-info.properties` au build ; la version vient donc du `pom.xml`.
+- **En `prod`**, l'Actuator écoute sur le port **8081** (`management.server.port`), jamais exposé sur Internet.
+
+```bash
+curl -i http://localhost:8081/actuator/health/readiness        # prod, depuis le serveur
+curl -i http://localhost:8080/actuator/info                    # dev : 401
+curl -i -H "Authorization: Bearer $ADMIN_TOKEN" http://localhost:8080/actuator/info
+```
+
+## Métriques métier
+
+Six métriques **Micrometer**, définies dans `AffiliateMetrics` (module affiliate) et `OfferMetrics` (module offer). Les services appellent une méthode (`metrics.clic(facturable)`) sans connaître les noms ni les tags.
+
+| Métrique | Type | Tags (valeurs fixes) | Enregistrée dans |
+|---|---|---|---|
+| `affiliate.clics` | Counter | `facturable` : `true`, `false` | `ClickServiceImpl` |
+| `affiliate.postbacks` | Timer | `resultat` : `accepte`, `doublon`, `refuse` ; `raison` : `CLIC_INCONNU`, `AUTRE_MARQUE`, `FENETRE_DEPASSEE`, `TYPE_INCOMPATIBLE`, `BUDGET_EPUISE`, `AUCUNE` | `PostbackServiceImpl`, à chaque sortie (y compris les refus) |
+| `affiliate.postbacks.limites` | Counter | — | `PostbackRateLimiter`, à chaque `429` |
+| `affiliate.commissions` | Counter | `modele` : `CPC`, `CPL`, `CPA` | `CommissionRecorder` |
+| `affiliate.commissions.decisions` | Counter | `decision` : `validee`, `refusee` | `CommissionReviewServiceImpl` |
+| `affiliate.campagnes.pauses` | Counter | `cause` : `budget_epuise`, `advertiser_suspendu` | `CampaignLifecycle`, seul point de mise en pause |
+
+- **Cardinalité** : chaque combinaison de tags est une série en mémoire. Les tags ne prennent donc que des valeurs d'enum, **jamais un identifiant** (un tag `orderId` créerait une série par commande).
+- **`modele`** : `CPA_FIXED` et `CPA_PERCENT` sont regroupés en `CPA`.
+- **`campagnes.pauses`** : seules les pauses automatiques sont comptées ; une pause manuelle ou un remplacement ne l'est pas.
+
+Consulter une métrique : `GET /actuator/metrics/affiliate.clics` (ADMIN). Dans Prometheus, les noms deviennent `affiliate_clics_total`, `affiliate_postbacks_seconds_count`, `affiliate_postbacks_seconds_bucket`… (`management.otlp.metrics.export.base-time-unit: seconds`, la convention Prometheus).
+
+## Observabilité (OpenTelemetry)
+
+```
+Application ──OTLP HTTP :4318──► grafana/otel-lgtm
+  ├─ métriques (Micrometer)               ├─ Prometheus  (métriques)
+  ├─ traces (Micrometer Tracing → OTel)   ├─ Tempo       (traces)
+  └─ logs (appender Logback OTel)         ├─ Loki        (logs)
+                                          └─ Grafana :3000
+```
+
+- **`spring-boot-starter-opentelemetry`** apporte le SDK OpenTelemetry, Micrometer Tracing et les exporteurs OTLP. `service.name` vient de `spring.application.name` ; `deployment.environment` du profil.
+- **Appender Logback** (`opentelemetry-logback-appender-1.0`, version `2.28.0-alpha`, alignée sur le SDK 1.62.0 fourni par Spring Boot) : installé par code dans `OpenTelemetryLogbackInstaller`, sans `logback-spring.xml`. Les champs `addKeyValue` deviennent des attributs dans Loki, et chaque log porte l'identifiant de sa trace.
+- **Corrélation** : Micrometer Tracing place le `traceId` et le `spanId` de la requête dans chaque log. On passe d'une trace à ses logs, et inversement.
+- **Pas de donnée personnelle dans les traces** : `ObservabilityConfig` retire l'attribut `http.url` des requêtes serveur (il contiendrait le code d'affiliation de `/api/r/{code}`). Le template `uri` reste.
+- **Par profil** : en `dev`, Spring Boot détecte l'image `grafana/otel-lgtm` de `docker-compose.yml` et y envoie tout sans configuration. En `prod`, les endpoints viennent des variables `OTEL_*`. En `test`, l'export est désactivé.
+
+### Grafana
+
+- **dev** : `http://localhost:3000`.
+- **prod** : Grafana écoute sur `127.0.0.1` du serveur. Y accéder par un tunnel SSH, puis ouvrir `http://localhost:3000` :
+
+  ```powershell
+  ssh -L 3000:localhost:3000 <utilisateur>@<serveur>
+  ```
+
+Dans **Explore** :
+
+| Source | Requête | Résultat |
+|---|---|---|
+| Prometheus | `{__name__=~"affiliate_.*", service_name="affiliatelink"}` | toutes les métriques métier |
+| Loki | `{service_name="affiliatelink"} \| event = "postback.refuse"` | les refus de postback |
+| Tempo | Search → service `affiliatelink` | les traces ; **Logs for this span** ouvre les logs de la requête |
+
+### Tableau de bord
+
+Le tableau de bord est versionné dans `docs/grafana/affiliatelink-dashboard.json` (Dashboards → New → **Import**).
+
+| Panneau | Requête PromQL |
+|---|---|
+| Clics par minute | `sum by (facturable) (increase(affiliate_clics_total{service_name="affiliatelink"}[1m]))` |
+| Postbacks par résultat | `sum by (resultat) (increase(affiliate_postbacks_seconds_count{service_name="affiliatelink"}[5m]))` |
+| Refus par raison | `sum by (raison) (increase(affiliate_postbacks_seconds_count{service_name="affiliatelink", resultat="refuse"}[$__range]))` |
+| Latence p95 d'un postback | `histogram_quantile(0.95, sum by (le) (rate(affiliate_postbacks_seconds_bucket{service_name="affiliatelink"}[5m])))` |
+| Postbacks limités (429) | `sum(increase(affiliate_postbacks_limites_total{service_name="affiliatelink"}[$__range]))` |
+| Commissions par modèle | `sum by (modele) (increase(affiliate_commissions_total{service_name="affiliatelink"}[$__range]))` |
+| Décisions | `sum by (decision) (increase(affiliate_commissions_decisions_total{service_name="affiliatelink"}[$__range]))` |
+| Pauses automatiques | `sum by (cause) (increase(affiliate_campagnes_pauses_total{service_name="affiliatelink"}[$__range]))` |
+| Logs des refus (Loki) | `{service_name="affiliatelink"} \| event = "postback.refuse"` |
+
+`increase(...)` mesure ce qui a été ajouté sur la période : un compteur est cumulatif et repart de zéro à chaque redémarrage.
+
+### Suivre un postback de bout en bout
+
+1. Envoyer un clic, puis un postback accepté, le même postback à nouveau, et un postback sur un clic trop ancien.
+2. Attendre l'export (10 s en `dev`, 1 min en `prod`) : les courbes du tableau de bord bougent.
+3. Tempo : ouvrir la trace de `POST /api/postbacks` et ses spans.
+4. **Logs for this span** : Loki affiche `postback.refuse` avec `raison=FENETRE_DEPASSEE`, pour cette requête seulement.
+
+## Déploiement
+
+Le serveur de formation héberge plusieurs applications. Chacune a son sous-domaine et son port.
+
+```
+Internet ──HTTPS 443──► Caddy (partagé, géré par root : TLS automatique)
+                          │ reverse_proxy
+                          ▼
+                 127.0.0.1:8103  API Spring Boot        ◄── service systemd utilisateur
+                 127.0.0.1:8081  Actuator                    java -Xmx384m -jar app.war
+          ┌───────────────┬──────────────────┐
+          ▼               ▼                  ▼
+  PostgreSQL 17     OTLP :4318          Grafana :3000
+  127.0.0.1:5403    (grafana/otel-lgtm, Docker, 127.0.0.1)
+  (Docker)
+```
+
+Tout écoute sur `127.0.0.1` : Caddy est la seule entrée depuis Internet.
+
+### Fichiers (`deploy/`)
+
+| Fichier | Rôle |
+|---|---|
+| `deploy/affiliatelink.service` | Service systemd utilisateur : redémarrage automatique (`Restart=always`), lancement au démarrage du serveur |
+| `deploy/caddy/Caddyfile` | Bloc du Caddyfile partagé : TLS automatique et routage du sous-domaine vers `127.0.0.1:8103` |
+
+Caddy ajoute les en-têtes `X-Forwarded-For` et `X-Forwarded-Proto` ; avec `SERVER_FORWARD_HEADERS_STRATEGY`, Spring connaît l'IP réelle du visiteur (pour le clic facturable) et sait que la requête était en HTTPS.
+
+### Installation
+
+```bash
+mkdir -p ~/affiliatelink ~/.config/systemd/user/affiliatelink.service.d
+cp deploy/affiliatelink.service ~/.config/systemd/user/
+nano ~/affiliatelink/.env && chmod 600 ~/affiliatelink/.env       # secrets, jamais dans Git
+sudo loginctl enable-linger "$USER"     # le service survit à la déconnexion SSH
+systemctl --user daemon-reload
+systemctl --user enable --now affiliatelink
+```
+
+Les endpoints OTLP sont dans un drop-in, `~/.config/systemd/user/affiliatelink.service.d/otel.conf` :
+
+```ini
+[Service]
+Environment=OTEL_TRACES_ENDPOINT=http://localhost:4318/v1/traces
+Environment=OTEL_LOGS_ENDPOINT=http://localhost:4318/v1/logs
+Environment=OTEL_METRICS_ENDPOINT=http://localhost:4318/v1/metrics
+```
+
+`grafana/otel-lgtm`, lié à `127.0.0.1` uniquement (sinon Grafana serait public, et sans mot de passe) :
+
+```bash
+docker run -d --name lgtm --restart unless-stopped \
+  -p 127.0.0.1:3000:3000 -p 127.0.0.1:4318:4318 \
+  grafana/otel-lgtm:0.44.0
+```
+
+### Redéployer
+
+Sur le poste de développement (PowerShell) :
+
+```powershell
+./mvnw clean verify                     # tests puis WAR
+scp ".\target\affiliateLink-0.0.1-SNAPSHOT.war" <utilisateur>@<serveur>:~/affiliatelink/app.war.new
+```
+
+Sur le serveur :
+
+```bash
+cd ~/affiliatelink
+cp app.war app.war.bak                  # version précédente, pour revenir en arrière
+mv app.war.new app.war                  # remplacement en une opération
+systemctl --user restart affiliatelink
+curl -i http://localhost:8081/actuator/health/readiness     # 200 {"status":"UP"} après le démarrage
+```
+
+Le WAR est copié sous un nom temporaire : si systemd redémarre l'application pendant la copie, il lit encore l'ancien fichier, complet.
+
+**Revenir en arrière** : `mv app.war.bak app.war && systemctl --user restart affiliatelink`.
 
 ## API
 
@@ -572,9 +855,7 @@ Format des erreurs : **`ProblemDetail`** (RFC 9457), avec `Content-Type: applica
 
 Pour une erreur de validation, `detail` liste les champs fautifs (`email: must be a well-formed email address; ...`). Pour une erreur `500`, le client reçoit seulement `Internal server error`.
 
-## Transactions et logging
-
-### Transactions
+## Transactions
 
 - `@Transactional(readOnly = true)` sur **chaque service** (lectures optimisées), `@Transactional` sur chaque méthode qui écrit.
 - **Activation d'une campagne atomique** : mise en pause de l'ancienne campagne active (`saveAndFlush`, pour que l'écriture précède l'activation et respecte l'index unique), puis activation de la nouvelle. Si une étape échoue (ex. date de fin dépassée), tout est annulé : l'ancienne campagne reste active.
@@ -582,18 +863,7 @@ Pour une erreur de validation, `detail` liste les champs fautifs (`email: must b
 - Les listeners de `ProfileSuspended` s'exécutent **après le commit**, chacun dans **sa propre transaction**.
 - Les exceptions métier héritent de `RuntimeException`, condition pour que Spring annule la transaction.
 
-### Logging
-
-Un logger par classe : `private static final Logger log = LoggerFactory.getLogger(MaClasse.class);`
-
-| Niveau | Usage |
-|---|---|
-| `INFO` | Actions métier réussies (création, changement de statut) |
-| `WARN` | Situation anormale attendue (transition refusée, advertiser inactif) |
-| `ERROR` | Erreur inattendue (avec la stack trace) |
-| `DEBUG` | Détail (critères de recherche) |
-
-**Aucune donnée sensible** dans les logs : pas d'email ni de donnée personnelle (les notifications journalisent seulement le nombre de destinataires).
+Les règles de journalisation sont décrites dans [Logs](#logs).
 
 ## Dépannage
 
@@ -615,9 +885,6 @@ Une classe `*MapperImpl` générée par MapStruct est restée dans `target/class
 **`Unresolved compilation problems` pendant `./mvnw verify`, alors que le code compile**
 Ce message vient du compilateur de VS Code (Eclipse JDT), jamais de `javac` : VS Code a recompilé dans `target/` en même temps que Maven. Relancer la commande ; si l'erreur revient, désactiver `Java: Build Automatically` (ou fermer VS Code) pendant le build.
 
-**`logs/affiliatelink.log` n'est pas créé / erreur `XML_PARSING` au démarrage**
-`logback-spring.xml` doit commencer par `<?xml ...?>` à la **toute première ligne**, sans ligne vide ni BOM avant.
-
 **`./mvnw test -Dtest=ModularityTest` échoue (`depends on non-exposed type`)**
 Un module utilise une classe de l'`internal` d'un autre. Un listener doit vivre dans le module qui **réagit** à l'événement (ici `offer`), et n'importer que la racine de l'autre module.
 
@@ -635,6 +902,27 @@ La propriété `jacoco.version` manque dans les `<properties>` du `pom.xml`.
 
 **PowerShell : `-Dsonar : Le terme «-Dsonar» n'est pas reconnu`**
 La commande proposée par SonarQube est écrite pour bash : le `\` de fin de ligne n'existe pas en PowerShell. Passer le token par la variable `SONAR_TOKEN` et lancer une seule ligne (voir [Analyse SonarQube](#analyse-sonarqube-locale)).
+
+**Prod : `Could not resolve placeholder 'OTEL_TRACES_ENDPOINT'` (ou `OTEL_LOGS_ENDPOINT`, `OTEL_METRICS_ENDPOINT`)**
+Une variable obligatoire manque au service. Vérifier `systemctl --user show affiliatelink -p Environment` (drop-in `otel.conf`), puis `daemon-reload` et `restart`.
+
+**Prod : `Driver org.postgresql.Driver claims to not accept jdbcUrl, ${DB_URL}`**
+`DB_URL` manque dans le `.env` du serveur. Les propriétés liées par `@ConfigurationProperties` gardent le texte `${DB_URL}` au lieu d'échouer tout de suite : l'erreur apparaît plus loin, au premier accès à la base. Même cause pour `password authentication failed for user "${DB_USERNAME}"`. Lister les noms présents sans afficher les valeurs : `cut -d= -f1 ~/affiliatelink/.env`.
+
+**`Failed to export logs` / `Failed to publish metrics … Connection refused` vers `localhost:4318`**
+`grafana/otel-lgtm` n'est pas démarré : `docker ps --filter name=lgtm`. L'application continue de fonctionner et l'export reprend dès que le conteneur répond.
+
+**`Failed to publish metrics … HTTP/1.1 header parser received no bytes` (de temps en temps)**
+Le client HTTP réutilise une connexion que le collecteur vient de fermer pour inactivité. L'envoi suivant passe par une nouvelle connexion et, les compteurs étant cumulatifs, aucune valeur n'est perdue.
+
+**Grafana : « No data »**
+Attendre un export (10 s en `dev`, 1 min en `prod`) après des requêtes. Vérifier les noms avec `{__name__=~"affiliate_.*"}` : les durées sont en secondes (`affiliate_postbacks_seconds_count`).
+
+**Postman : `401` sur une route publique, avec `"instance": "/api/api/..."`**
+`baseurl` se termine déjà par `/api` : écrire `{{baseurl}}/advertisers`, pas `{{baseurl}}/api/advertisers`. Une route inconnue répond `401` (et non `404`) sans token, car la sécurité passe avant le routage.
+
+**Windows : `curl -i` demande un paramètre `Uri`**
+Dans Windows PowerShell, `curl` est un alias d'`Invoke-WebRequest` : utiliser `curl.exe`.
 
 ## Tests
 
@@ -728,6 +1016,16 @@ Classes d'appui partagées (sans test propre) : `AbstractIntegrationTest` (base 
 | `OfferSearchIT` | Recherche paginée et triée, critères seuls et combinés |
 | `AdvertiserSuspensionIT` | Suspension d'un advertiser : ses campagnes actives passent en `PAUSED`, les autres ne bougent pas |
 
+### Tests de la mise en production
+
+| Classe | Ce qui est vérifié |
+|---|---|
+| `AffiliatePropertiesTest` | Durées lues dans leur format humain (`10m`, `30d`) ; une fenêtre absente ou trop courte empêche le démarrage ; le secret n'apparaît pas dans `toString()` |
+| `PostbackPropertiesTest` | Limite de débit lue depuis la propriété et depuis la variable d'environnement ; limite absente ou absurde refusée |
+| `LoggingProfilesTest` | Niveaux de logs par profil : `prod` sans `DEBUG` et sécurité silencieuse, `dev` détaillé, défaut sûr sans profil |
+| `NoPersonalDataInLogsIT` | Un parcours complet ne laisse aucune donnée personnelle dans les logs |
+| `ModularityTest` | Les métriques et l'observabilité respectent les frontières des modules |
+
 ### Règles suivies
 
 - **Given / When / Then** dans chaque test, et un nom de méthode qui décrit le comportement attendu (ex. `registeringTwiceWithTheSameEmailIsRefusedAndCreatesNothing`).
@@ -809,6 +1107,12 @@ La couverture affichée par SonarQube (91,8 %) diffère un peu de celle de JaCoC
 - **`Specification` plutôt que Querydsl** : fournie par Spring Data JPA, sans génération de code supplémentaire.
 - **Liste blanche des champs de tri** : un tri sur un champ inconnu renvoie `400` au lieu d'une erreur serveur.
 - **MapStruct** pour toutes les conversions entité ↔ DTO ; les champs qui nécessitent la base (tags, campagnes) sont renseignés dans le service.
+- **`@ConfigurationProperties` validés plutôt que `@Value`** : une classe par module décrit sa configuration, et une valeur invalide empêche le démarrage au lieu de casser le premier appel.
+- **Profil `test` activé par `config/application.yml`** (classpath des tests) plutôt que `@ActiveProfiles` sur chaque classe : impossible d'oublier une classe.
+- **Message de log lisible + champ `event` stable** : la console texte de `dev` n'affiche pas les champs ; `event` sert de clé de recherche en JSON.
+- **Appender OpenTelemetry installé par code** : la configuration reste en YAML, sans `logback-spring.xml`.
+- **Métriques centralisées** dans `AffiliateMetrics` et `OfferMetrics` : noms et tags au même endroit, valeurs d'enum seulement.
+- **Pauses comptées dans `CampaignLifecycle`** : c'est le seul point qui fait sortir une campagne de l'état `ACTIVE`.
 
 ## Sécurité
 
@@ -838,17 +1142,17 @@ Ce que la sécurité a ajouté au projet :
 
 ### Lancer le projet avec la sécurité
 
-**1. Définir les variables d'environnement.** Spring Boot ne lit pas un fichier `.env` tout seul :
-`.env.example` sert de liste, mais les variables doivent être définies dans le terminal
-(ou dans la configuration d'exécution de l'IDE) avant de lancer l'application.
+**1. Définir les variables d'environnement.** En profil `dev`, copier `.env.example` en `.env` : Spring le lit au démarrage
+(`spring.config.import` dans `application-dev.yml`). Les variables du terminal ou de l'IDE restent prioritaires.
+En `prod`, seules les variables d'environnement comptent (voir [Déploiement](#déploiement)).
 
 | Variable | Rôle | Valeur par défaut | Obligatoire |
 |---|---|---|---|
 | `JWT_SECRET` | Clé de signature des tokens, encodée en Base64, d'au moins 32 octets (256 bits) | — | Oui |
-| `DB_PASSWORD` | Mot de passe PostgreSQL (`admin` avec le `docker-compose.yml` fourni) | — | Oui |
+| `DB_PASSWORD` | Mot de passe PostgreSQL (lu aussi par `docker-compose.yml`) | — | Oui |
 | `ADMIN_EMAIL` / `ADMIN_PASSWORD` | Administrateur créé au premier démarrage (mot de passe de 10 caractères minimum) | vides : aucun admin créé | Pour gérer les profils |
-| `DB_URL` | URL JDBC de la base | `jdbc:postgresql://127.0.0.1:5433/affiliatelink` | Non |
-| `DB_USERNAME` | Utilisateur PostgreSQL | `postgres` | Non |
+| `DB_URL` | URL JDBC de la base | dev : `jdbc:postgresql://127.0.0.1:5433/affiliatelink` | En `prod` |
+| `DB_USERNAME` | Utilisateur PostgreSQL | dev : `postgres` | En `prod` |
 | `JWT_ACCESS_EXPIRATION` | Durée de vie de l'access token | `15m` | Non |
 | `JWT_REFRESH_EXPIRATION` | Durée de vie du refresh token | `7d` | Non |
 | `JWT_REFRESH_PURGE_CRON` | Purge des refresh tokens expirés | `0 0 3 * * *` (chaque nuit à 3 h) | Non |
@@ -871,7 +1175,7 @@ PowerShell :
 
 ```powershell
 $env:JWT_SECRET = "<clé générée>"
-$env:DB_PASSWORD = "admin"
+$env:DB_PASSWORD = "<mot de passe de la base>"
 $env:ADMIN_EMAIL = "admin@affiliatelink.local"
 $env:ADMIN_PASSWORD = "<au moins 10 caractères>"
 .\mvnw.cmd spring-boot:run
@@ -880,7 +1184,7 @@ $env:ADMIN_PASSWORD = "<au moins 10 caractères>"
 Bash :
 
 ```bash
-export JWT_SECRET="<clé générée>" DB_PASSWORD=admin
+export JWT_SECRET="<clé générée>" DB_PASSWORD="<mot de passe de la base>"
 export ADMIN_EMAIL=admin@affiliatelink.local ADMIN_PASSWORD="<au moins 10 caractères>"
 ./mvnw spring-boot:run
 ```
@@ -1122,6 +1426,11 @@ public OfferResponse update(@PathVariable Long id, @Valid @RequestBody OfferUpda
 - La réactivation d'un advertiser ne réactive **pas** automatiquement ses campagnes : elles restent en `PAUSED` et l'advertiser les réactive explicitement.
 - `OfferApi` est volontairement minimale (une seule méthode) : elle anticipe le futur module `affiliate`.
 - **Réactivation d'une campagne pendant une suspension** : `CampaignServiceImpl.changeStatus()` ne vérifie pas que l'advertiser est actif. Un advertiser suspendu peut donc remettre en `ACTIVE` une campagne passée en `PAUSED` (`PATCH /api/campaigns/{id}/status`).
+- **Métrique `affiliate.postbacks{resultat="accepte"}` enregistrée avant le COMMIT** : si la transaction échouait au commit (rare), le postback serait compté sans exister. La correction serait d'enregistrer dans `TransactionSynchronization.afterCommit`.
+- **Logs émis avant l'installation de l'appender OpenTelemetry** (tout début du démarrage) : ils restent dans la console et le fichier, mais n'arrivent pas dans Loki.
+- **`grafana/otel-lgtm`** est prévu pour le développement et la démonstration : stockage dans le conteneur (perdu à sa suppression), Grafana sans authentification par défaut. D'où sa liaison à `127.0.0.1` et l'accès par tunnel SSH.
+- **Appender Logback OpenTelemetry en version `alpha`** : il n'existe pas de version stable.
+- **Serveur de formation partagé** : la mémoire est partagée entre plusieurs applications ; le démarrage prend 1 à 2 minutes et une partie de la JVM peut passer en swap.
 
 ### Sources
 

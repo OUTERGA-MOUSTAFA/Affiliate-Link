@@ -1,0 +1,13 @@
+[Unit]
+Description=AffiliateLink (Spring Boot)
+
+[Service]
+WorkingDirectory=%h/affiliatelink
+EnvironmentFile=%h/affiliatelink/.env
+ExecStart=/usr/bin/java -Xmx384m -jar app.war
+Restart=always
+RestartSec=5
+SuccessExitStatus=143
+
+[Install]
+WantedBy=default.target
