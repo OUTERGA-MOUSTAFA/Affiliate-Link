@@ -1,0 +1,10 @@
+# systemd : le unit + ses drop-ins (pas de secret : seulement le chemin du .env)
+systemctl --user cat affiliatelink
+
+# le service tourne-t-il encore après ta déconnexion SSH ?
+loginctl show-user moustafa -p Linger
+
+# Nginx : quel fichier sert ton domaine
+systemctl is-active nginx
+grep -rl "moustafa.173-212-238-44" /etc/nginx/sites-enabled/
+sudo cat /etc/nginx/sites-enabled/<le-fichier-trouvé>
